@@ -114,6 +114,24 @@ def mask_from_graph(graph: dict, size: int = SIZE) -> np.ndarray:
     return water & ~land
 
 
+def edge_mask(graph: dict, edge: dict, size: int = SIZE) -> np.ndarray:
+    """Маска воды одного края: нужна, чтобы проверить, что вложенные дуги ни к чему не приросли."""
+    px, py = _grid(size)
+    nodes = {node["id"]: node for node in graph["nodes"]}
+    return _band(px, py, edge_points(edge, nodes), edge.get("width", 0.05))
+
+
+def island_mask(graph: dict, size: int = SIZE) -> np.ndarray:
+    """Маска суши-островов: нужна проверкам, что дуги и 穴 не залезли на сушу."""
+    px, py = _grid(size)
+    land = np.zeros((size, size), dtype=bool)
+    for node in graph["nodes"]:
+        if node["kind"] == "island":
+            land |= _blob(px, py, node["x"], node["y"],
+                          node.get("rx", 0.05), node.get("ry", 0.05))
+    return land
+
+
 def xue_is_wet(graph: dict, mask: np.ndarray) -> bool:
     """穴 стоит в воде? Тогда шаблон неверен: 穴 — точка на суше."""
     xue = graph["xue"]

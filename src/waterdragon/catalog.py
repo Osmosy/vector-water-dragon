@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,8 +53,10 @@ def validate_graph(graph: dict) -> list[str]:
         if key not in graph:
             errors.append(f"{key}: обязательное поле отсутствует")
     name = graph.get("template") or ""
-    if not (len(name) == 5 and name.startswith("T-")):
-        errors.append(f"template: ожидается T-xxx, пришло {name!r}")
+    # T-001 — форма; T-001b — второй вариант той же формы (кандидат «б»). Отдельный номер
+    # заводить нельзя: два графа одной формы иначе выглядят как две разные формы.
+    if not re.fullmatch(r"T-\d{3}[a-z]?", name):
+        errors.append(f"template: ожидается T-xxx или T-xxxb, пришло {name!r}")
 
     nodes = graph.get("nodes") or []
     ids = set()
@@ -112,6 +115,11 @@ def load(name: str, *, root: Path | None = None) -> Template:
         if not (base / required).exists():
             raise FileNotFoundError(f"{name}: нет {required} (запусти scripts/make_templates.py)")
     return Template(name=name, folder=base, graph=graph, meta=meta or {})
+
+
+def all_template_names(root: Path | None = None) -> list[str]:
+    base = Path(root or ROOT) / "templates"
+    return sorted(p.name for p in base.iterdir() if p.is_dir() and p.name.startswith("T-"))
 
 
 def all_templates(root: Path | None = None) -> list[Template]:

@@ -18,5 +18,6 @@
  },
  "xue_lat": 51.169261,
  "xue_lon": 71.449307,
- "xue_offset_m": null
+ "xue_offset_m": 21.2,
+ "xue_expected": "51.1694,71.4491"
 }

@@ -3,14 +3,14 @@
  "mask": "/home/lenovo/projects/vector-geo-site/examples/silhouette/st-petersburg/water_mask.tif",
  "site": "59.944,30.306",
  "fit": {
-  "rotate_deg": 80.0,
-  "scale": 0.55,
+  "rotate_deg": 90.0,
+  "scale": 0.29,
   "shift_px": [
-   -13.7,
-   -1.7
+   -3.4,
+   -2.3
   ],
-  "iou": 0.257,
-  "chamfer_px": 25.54,
+  "iou": 0.026,
+  "chamfer_px": 36.25,
   "xue_px": [
    128.0,
    128.0

@@ -1,82 +1,173 @@
 {
   "template": "T-002",
-  "version": 2,
+  "version": 4,
   "coord": "normalized",
   "nodes": [
     {
       "id": "source",
       "kind": "source",
-      "x": 0.46,
+      "x": 0.5,
       "y": 0.03,
-      "note": "петляющий вход сверху: 之 / 玄"
+      "note": "петляющий вход сверху"
     },
     {
       "id": "m1",
       "kind": "bend",
-      "x": 0.55,
-      "y": 0.09
+      "x": 0.58,
+      "y": 0.1
     },
     {
       "id": "m2",
       "kind": "bend",
-      "x": 0.39,
-      "y": 0.15
+      "x": 0.42,
+      "y": 0.16
     },
     {
       "id": "m3",
       "kind": "bend",
-      "x": 0.53,
+      "x": 0.56,
       "y": 0.22
     },
     {
       "id": "m4",
       "kind": "bend",
-      "x": 0.44,
+      "x": 0.46,
       "y": 0.29
     },
     {
-      "id": "split",
-      "kind": "split",
-      "x": 0.45,
-      "y": 0.4,
-      "note": "развилка: вода раскрывается широким V, дуги начинаются по сторонам и открыты сверху"
+      "id": "cup_in",
+      "kind": "bend",
+      "x": 0.44,
+      "y": 0.34,
+      "note": "вход в объятие"
     },
     {
-      "id": "arm_l",
+      "id": "cup_ul",
       "kind": "bend",
-      "x": 0.21,
-      "y": 0.47,
-      "note": "верхний конец левых дуг"
+      "x": 0.14,
+      "y": 0.36,
+      "note": "внешнее русло уходит влево"
     },
     {
-      "id": "arm_r",
+      "id": "cup_ll",
       "kind": "bend",
-      "x": 0.69,
-      "y": 0.47,
-      "note": "верхний конец правых дуг"
+      "x": 0.08,
+      "y": 0.62,
+      "note": "левый край объятия"
+    },
+    {
+      "id": "cup_b",
+      "kind": "bend",
+      "x": 0.3,
+      "y": 0.9,
+      "note": "низ объятия"
+    },
+    {
+      "id": "cup_br",
+      "kind": "bend",
+      "x": 0.7,
+      "y": 0.88,
+      "note": "низ объятия справа"
+    },
+    {
+      "id": "cup_r",
+      "kind": "bend",
+      "x": 0.9,
+      "y": 0.62,
+      "note": "правый край объятия"
+    },
+    {
+      "id": "cup_end",
+      "kind": "bend",
+      "x": 0.88,
+      "y": 0.34,
+      "note": "открытый конец внешнего русла — сверху оно НЕ замыкается"
     },
     {
       "id": "hall",
       "kind": "island",
-      "x": 0.45,
-      "y": 0.66,
+      "x": 0.46,
+      "y": 0.55,
       "rx": 0.07,
-      "ry": 0.068,
-      "note": "завиток-остров («зал»): на нём стоит 穴; сверху он открыт, вода над ним не смыкается"
-    },
-    {
-      "id": "merge",
-      "kind": "merge",
-      "x": 0.33,
-      "y": 0.88,
-      "note": "сход дуг в чашу стока"
+      "ry": 0.06,
+      "note": "зал-остров с 穴: дуги обнимают его, но не касаются"
     },
     {
       "id": "mouth",
       "kind": "mouth",
-      "x": 0.23,
-      "y": 0.97,
+      "x": 0.25,
+      "y": 0.96,
       "note": "выход вниз-влево"
+    },
+    {
+      "id": "a_l1_s",
+      "kind": "bend",
+      "x": 0.335,
+      "y": 0.445,
+      "note": "дуга слева, внутренняя: начало открыто"
+    },
+    {
+      "id": "a_l1_e",
+      "kind": "bend",
+      "x": 0.335,
+      "y": 0.775,
+      "note": "дуга слева, внутренняя: конец открыт"
+    },
+    {
+      "id": "a_l2_s",
+      "kind": "bend",
+      "x": 0.258,
+      "y": 0.465,
+      "note": "дуга слева, внешняя: начало открыто"
+    },
+    {
+      "id": "a_l2_e",
+      "kind": "bend",
+      "x": 0.258,
+      "y": 0.73,
+      "note": "дуга слева, внешняя: конец открыт"
+    },
+    {
+      "id": "a_r1_s",
+      "kind": "bend",
+      "x": 0.615,
+      "y": 0.35,
+      "note": "дуга справа, 1: начало открыто"
+    },
+    {
+      "id": "a_r1_e",
+      "kind": "bend",
+      "x": 0.615,
+      "y": 0.78,
+      "note": "дуга справа, 1: конец открыт"
+    },
+    {
+      "id": "a_r2_s",
+      "kind": "bend",
+      "x": 0.675,
+      "y": 0.36,
+      "note": "дуга справа, 2: начало открыто"
+    },
+    {
+      "id": "a_r2_e",
+      "kind": "bend",
+      "x": 0.675,
+      "y": 0.782,
+      "note": "дуга справа, 2: конец открыт"
+    },
+    {
+      "id": "a_r3_s",
+      "kind": "bend",
+      "x": 0.735,
+      "y": 0.37,
+      "note": "дуга справа, 3: начало открыто"
+    },
+    {
+      "id": "a_r3_e",
+      "kind": "bend",
+      "x": 0.735,
+      "y": 0.76,
+      "note": "дуга справа, 3: конец открыт"
     }
   ],
   "edges": [
@@ -84,11 +175,11 @@
       "from": "source",
       "to": "m1",
       "kind": "channel",
-      "width": 0.055,
+      "width": 0.052,
       "control": [
         [
-          0.5,
-          0.05
+          0.54,
+          0.06
         ]
       ]
     },
@@ -96,11 +187,11 @@
       "from": "m1",
       "to": "m2",
       "kind": "channel",
-      "width": 0.055,
+      "width": 0.052,
       "control": [
         [
-          0.46,
-          0.11
+          0.5,
+          0.13
         ]
       ]
     },
@@ -108,11 +199,11 @@
       "from": "m2",
       "to": "m3",
       "kind": "channel",
-      "width": 0.055,
+      "width": 0.052,
       "control": [
         [
-          0.46,
-          0.18
+          0.49,
+          0.19
         ]
       ]
     },
@@ -120,137 +211,126 @@
       "from": "m3",
       "to": "m4",
       "kind": "channel",
-      "width": 0.055,
+      "width": 0.052,
       "control": [
         [
-          0.49,
+          0.51,
           0.25
         ]
       ]
     },
     {
       "from": "m4",
-      "to": "split",
+      "to": "cup_in",
       "kind": "channel",
-      "width": 0.055
+      "width": 0.052
     },
     {
-      "from": "split",
-      "to": "arm_l",
-      "kind": "arm",
+      "from": "cup_in",
+      "to": "cup_ul",
+      "kind": "channel",
       "width": 0.05
     },
     {
-      "from": "split",
-      "to": "arm_r",
-      "kind": "arm",
+      "from": "cup_ul",
+      "to": "cup_ll",
+      "kind": "channel",
       "width": 0.05
     },
     {
-      "from": "arm_l",
-      "to": "merge",
-      "kind": "arm",
-      "width": 0.048,
-      "control": [
-        [
-          0.07,
-          0.56
-        ],
-        [
-          0.06,
-          0.8
-        ],
-        [
-          0.17,
-          0.86
-        ]
-      ]
+      "from": "cup_ll",
+      "to": "cup_b",
+      "kind": "channel",
+      "width": 0.05
     },
     {
-      "from": "arm_l",
-      "to": "merge",
-      "kind": "arm",
-      "width": 0.046,
-      "control": [
-        [
-          0.24,
-          0.52
-        ],
-        [
-          0.23,
-          0.76
-        ],
-        [
-          0.28,
-          0.86
-        ]
-      ]
+      "from": "cup_b",
+      "to": "cup_br",
+      "kind": "channel",
+      "width": 0.05
     },
     {
-      "from": "arm_r",
-      "to": "merge",
-      "kind": "arm",
-      "width": 0.046,
-      "control": [
-        [
-          0.63,
-          0.52
-        ],
-        [
-          0.61,
-          0.76
-        ],
-        [
-          0.53,
-          0.86
-        ]
-      ]
+      "from": "cup_br",
+      "to": "cup_r",
+      "kind": "channel",
+      "width": 0.05
     },
     {
-      "from": "arm_r",
-      "to": "merge",
-      "kind": "arm",
-      "width": 0.048,
-      "control": [
-        [
-          0.77,
-          0.54
-        ],
-        [
-          0.73,
-          0.79
-        ],
-        [
-          0.6,
-          0.87
-        ]
-      ]
+      "from": "cup_r",
+      "to": "cup_end",
+      "kind": "channel",
+      "width": 0.05
     },
     {
-      "from": "arm_r",
-      "to": "merge",
-      "kind": "arm",
-      "width": 0.048,
-      "control": [
-        [
-          0.89,
-          0.58
-        ],
-        [
-          0.84,
-          0.82
-        ],
-        [
-          0.68,
-          0.89
-        ]
-      ]
-    },
-    {
-      "from": "merge",
+      "from": "cup_b",
       "to": "mouth",
       "kind": "outflow",
-      "width": 0.075
+      "width": 0.07
+    },
+    {
+      "from": "a_l1_s",
+      "to": "a_l1_e",
+      "kind": "arm",
+      "width": 0.038,
+      "independent": true,
+      "control": [
+        [
+          0.275,
+          0.605
+        ]
+      ]
+    },
+    {
+      "from": "a_l2_s",
+      "to": "a_l2_e",
+      "kind": "arm",
+      "width": 0.034,
+      "independent": true,
+      "control": [
+        [
+          0.2,
+          0.625
+        ]
+      ]
+    },
+    {
+      "from": "a_r1_s",
+      "to": "a_r1_e",
+      "kind": "arm",
+      "width": 0.034,
+      "independent": true,
+      "control": [
+        [
+          0.66,
+          0.56
+        ]
+      ]
+    },
+    {
+      "from": "a_r2_s",
+      "to": "a_r2_e",
+      "kind": "arm",
+      "width": 0.034,
+      "independent": true,
+      "control": [
+        [
+          0.722,
+          0.575
+        ]
+      ]
+    },
+    {
+      "from": "a_r3_s",
+      "to": "a_r3_e",
+      "kind": "arm",
+      "width": 0.034,
+      "independent": true,
+      "control": [
+        [
+          0.785,
+          0.56
+        ]
+      ]
     }
   ],
   "rules": {
@@ -258,9 +338,13 @@
       3.0,
       12.0
     ],
-    "meander": {
-      "sinuosity_min": 1.5,
-      "bends_min": 4
+    "islands": {
+      "count": [
+        1,
+        1
+      ],
+      "chain_along_flow": false,
+      "note": "один зал-остров с 穴 в центре"
     },
     "branches": {
       "arms": 5,
@@ -271,39 +355,25 @@
       "nested_arcs": true,
       "enclosing": true,
       "open_at_entry": true,
-      "note": "дуги начинаются ниже развилки и открыты сверху, где входит вода; над островом не замыкаются"
+      "note": "5 свободных C-дуг: слева 2, справа 3; открыты вверху, вогнутость к центру"
     },
-    "concavity": {
-      "toward_center": true,
-      "reject_outward": "反弓"
-    },
-    "islands": {
-      "count": [
-        1,
-        1
-      ],
-      "center_round": true,
-      "chain_along_flow": false,
-      "note": "один остров-завиток в центре, с 穴"
-    },
-    "narrowings": {
-      "min_count": 1,
-      "alternate_with_widening": true
+    "arcs": {
+      "independent": true,
+      "must_not_touch_channel": true,
+      "must_not_touch_each_other": true,
+      "note": "дуги — отдельные водные штрихи, как на SLJ-1-07: они обнимают, а не подпирают"
     },
     "outflow": {
       "kind": [
-        "bay",
-        "lake",
-        "river"
+        "river",
+        "channel"
       ],
-      "required": true,
-      "opposite_to_source": true,
-      "note": "выход вниз-влево, хвостом"
+      "required": true
     }
   },
   "xue": {
-    "x": 0.45,
-    "y": 0.65,
-    "anchor": "центр острова-завитка, «зал» лицом к воде; сверху над ним вода не смыкается"
+    "x": 0.46,
+    "y": 0.55,
+    "anchor": "центр зала-острова; дуги обнимают его, не касаясь"
   }
 }

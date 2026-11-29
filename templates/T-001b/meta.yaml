@@ -1,0 +1,34 @@
+template: T-001b
+name_zh: 湖蕩聚砂格（連珠形）
+name_ru: Острова, собранные в протоке (вариант B)
+name_en: Islands Gathered in a Channel (string)
+source:
+  edition: 水龍經 (XVII век, общественное достояние), 卷二
+  chapter: 卷二
+  leaf: "卷二, рисунок 07 (страница уточняется)"
+  verified_against_scan: true
+  page: null            # печатный номер страницы — за Зкодом
+  crop: Osmosy/fengshui-bazi-sources → shuilongjing/crops/SLJ-2-07.png
+  note: >-
+    Кандидат B для формы «жемчужное ожерелье» (Нью-Йорк): цепочка мелких круглых островов по оси
+    между двумя длинными островами — буквально «нитка жемчуга». Второй кандидат — T-001 (SLJ-2-05).
+scale_km: [3, 12]
+orientation:
+  cardinal_required: false
+  given_by: flow
+  rotation_tolerance_deg: 30
+meaning:
+  canon_zh: 湖蕩聚砂格（連珠）
+  translation: «Острова, собранные в протоке — цепочкой»
+  summary_ru: >-
+    Две длинные суши держат протоку, между ними по оси нанизаны мелкие круглые острова.
+    穴 — на центральной жемчужине. Вода проходит сквозь цепочку, не разрывая её.
+examples_positive:
+  - place: Нью-Йорк, Ист-Ривер и Гарлем
+    lat: 40.706
+    lon: -74.009
+    xue: {lat: 40.7060, lon: -74.0090, confirmed_by_specialist: false}
+    note: >-
+      Цепочка островов Ист-Ривер (Рузвельт, Уорд, Рэндаллс) между Манхэттеном и Куинсом.
+      Точка 穴 предположена и ждёт подтверждения специалиста.
+examples_negative: []

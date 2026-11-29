@@ -15,7 +15,7 @@ from waterdragon.render import template_dirs
 def test_catalog_lists_every_template():
     items = all_templates()
     names = [t.name for t in items]
-    assert names == ["T-001", "T-002", "T-003", "T-004", "T-005"], names
+    assert names == ["T-001", "T-001b", "T-002", "T-003", "T-004"], names
 
 
 def test_scale_and_xue_are_read():
@@ -94,3 +94,37 @@ def test_meta_points_to_the_scan():
         assert meta["source"]["leaf"], name
         assert meta["source"]["crop"], name
         assert meta["examples_positive"]
+
+def test_variant_suffix_is_allowed():
+    """T-001b — второй вариант той же формы: два графа одной формы не должны получать разные номера."""
+    assert catalog_mod.validate_graph({**load("T-001b").graph}) == []
+    broken = load("T-001").graph
+    bad = {**broken, "template": "T-0011"}
+    assert any("T-xxx" in e for e in catalog_mod.validate_graph(bad))
+
+
+def test_independent_arcs_touch_nothing(tmp_path):
+    """Вложенные дуги 曲水朝堂格 не касаются русского контура: перемычка ломает смысл формы."""
+    import numpy as np
+    from waterdragon import render as render_mod
+
+    graph = load("T-002").graph
+    cfg = graph["rules"]["arcs"]
+    assert cfg["independent"] is True
+
+    def overlaps(g):
+        main = render_mod.mask_from_graph(
+            {**g, "edges": [e for e in g["edges"] if not e.get("independent")]}, 256)
+        hits = 0
+        for edge in [e for e in g["edges"] if e.get("independent")]:
+            hits += int((render_mod.edge_mask(g, edge, 256) & main).sum())
+        return hits
+
+    assert overlaps(graph) == 0, "дуги не должны касаться внешнего русла"
+
+    # если приварить первую дугу к руслу, проверка обязана это увидеть
+    welded = json.loads(json.dumps(graph))
+    for node in welded["nodes"]:
+        if node["id"] == "a_l1_s":
+            node["x"], node["y"] = 0.08, 0.62      # узел лежит на внешнем русле
+    assert overlaps(welded) > 0
