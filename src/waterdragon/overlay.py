@@ -92,24 +92,27 @@ def _shift_mask(mask: np.ndarray, dx: float, dy: float) -> np.ndarray:
 
 
 def _distance_to(mask: np.ndarray) -> np.ndarray:
-    """Расстояние до маски в ячейках: обход в ширину от всех её ячеек (без scipy)."""
-    from collections import deque
+    """Расстояние до маски в ячейках (4-связность) волновым фронтом на numpy.
 
-    rows, cols = mask.shape
-    dist = np.full(mask.shape, np.inf)
-    queue: deque[tuple[int, int]] = deque()
-    for r, c in zip(*np.nonzero(mask)):
-        dist[r, c] = 0.0
-        queue.append((int(r), int(c)))
-    while queue:
-        cr, cc = queue.popleft()
-        base = dist[cr, cc] + 1.0
-        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            nr, nc = cr + dr, cc + dc
-            if 0 <= nr < rows and 0 <= nc < cols and base < dist[nr, nc]:
-                dist[nr, nc] = base
-                queue.append((nr, nc))
-    return dist
+    Прежняя версия обходила очередь на чистом Python и на окне 256² стоила секунды; фронт
+    даёт то же самое расстояние (шаг = 1 ячейка) за десятки миллисекунд, что важно для
+    протокола оценки, где считаются сотни наложений.
+    """
+    dist = np.where(mask, 0, -1).astype(np.int32)
+    frontier = mask.copy()
+    step = 0
+    while frontier.any():
+        step += 1
+        nxt = np.zeros_like(mask)
+        nxt[1:, :] |= frontier[:-1, :]
+        nxt[:-1, :] |= frontier[1:, :]
+        nxt[:, 1:] |= frontier[:, :-1]
+        nxt[:, :-1] |= frontier[:, 1:]
+        nxt &= dist < 0
+        dist[nxt] = step
+        frontier = nxt
+    dist[dist < 0] = 10 ** 6
+    return dist.astype(np.float64)
 
 
 def metrics(template: np.ndarray, target: np.ndarray) -> tuple[float, float]:
@@ -137,7 +140,7 @@ def _erode(mask: np.ndarray) -> np.ndarray:
 
 def fit(template_mask: np.ndarray, site_mask: np.ndarray, *, xue: tuple[float, float],
         angle_step: float = 30.0, scales=(0.6, 0.8, 1.0, 1.2, 1.4), top: int = 3,
-        shift_limit: float = 0.35, anchor_xue: bool = False) -> Fit:
+        shift_limit: float = 0.35, anchor_xue: bool = False, refine: bool = True) -> Fit:
     """Найти лучшее подобие шаблона к маске участка и вернуть оценку с точкой 穴.
 
     Два режима:
@@ -182,6 +185,11 @@ def fit(template_mask: np.ndarray, site_mask: np.ndarray, *, xue: tuple[float, f
                 dx, dy, _score = _best_shift(rot, site_mask)
             else:
                 dx, dy = anchored
+            # Сдвиг от кросс-корреляции может уехать за предел; обрезаем, а не отбрасываем вариант.
+            # Отбрасывание давало падение «ни один вариант не помещается в окно» на пустых
+            # фоновых окнах, где пик корреляции приходится на край.
+            dx = float(np.clip(dx, -limit, limit))
+            dy = float(np.clip(dy, -limit, limit))
             scored = evaluate(float(angle), float(scale), dx, dy)
             if scored is None:
                 continue
@@ -189,7 +197,9 @@ def fit(template_mask: np.ndarray, site_mask: np.ndarray, *, xue: tuple[float, f
     candidates.sort(reverse=True)
 
     best: Fit | None = None
-    for _score, angle, scale, dx, dy in candidates[:top]:
+    # refine=False — только грубая сетка: нужно протоколу оценки, где считаются сотни наложений
+    # на фоне, а не одно решающее.
+    for _score, angle, scale, dx, dy in (candidates[:top] if refine else candidates[:1]):
         for d_angle in (-10.0, -5.0, 0.0, 5.0, 10.0):
             for d_scale in (-0.05, 0.0, 0.05):
                 tries: list[tuple[float, float]] = []

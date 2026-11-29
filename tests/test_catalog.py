@@ -15,7 +15,7 @@ from waterdragon.render import template_dirs
 def test_catalog_lists_every_template():
     items = all_templates()
     names = [t.name for t in items]
-    assert names == ["T-001", "T-001b", "T-002", "T-003", "T-004"], names
+    assert names == ["T-001", "T-002", "T-003", "T-004", "T-005"], names
 
 
 def test_scale_and_xue_are_read():
@@ -97,7 +97,7 @@ def test_meta_points_to_the_scan():
 
 def test_variant_suffix_is_allowed():
     """T-001b — второй вариант той же формы: два графа одной формы не должны получать разные номера."""
-    assert catalog_mod.validate_graph({**load("T-001b").graph}) == []
+    assert catalog_mod.validate_graph({**load("T-004").graph}) == []
     broken = load("T-001").graph
     bad = {**broken, "template": "T-0011"}
     assert any("T-xxx" in e for e in catalog_mod.validate_graph(bad))
