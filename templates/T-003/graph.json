@@ -1,0 +1,192 @@
+{
+  "template": "T-003",
+  "version": 1,
+  "coord": "normalized",
+  "nodes": [
+    {
+      "id": "source",
+      "kind": "source",
+      "x": 0.33,
+      "y": 0.05,
+      "note": "вход сверху слева"
+    },
+    {
+      "id": "m1",
+      "kind": "bend",
+      "x": 0.47,
+      "y": 0.13
+    },
+    {
+      "id": "m2",
+      "kind": "bend",
+      "x": 0.35,
+      "y": 0.21
+    },
+    {
+      "id": "m3",
+      "kind": "bend",
+      "x": 0.47,
+      "y": 0.29
+    },
+    {
+      "id": "hook_top",
+      "kind": "bend",
+      "x": 0.58,
+      "y": 0.35,
+      "note": "начало крюка"
+    },
+    {
+      "id": "xue_island",
+      "kind": "island",
+      "x": 0.45,
+      "y": 0.45,
+      "rx": 0.052,
+      "ry": 0.042,
+      "note": "суша внутри крюка: на ней 穴"
+    },
+    {
+      "id": "mouth",
+      "kind": "mouth",
+      "x": 0.88,
+      "y": 0.94,
+      "note": "выход вниз-вправо, наискось"
+    },
+    {
+      "id": "hook_end",
+      "kind": "bend",
+      "x": 0.42,
+      "y": 0.57,
+      "note": "крюк обходит сушу справа и снизу"
+    }
+  ],
+  "edges": [
+    {
+      "from": "source",
+      "to": "m1",
+      "kind": "channel",
+      "width": 0.05,
+      "control": [
+        [
+          0.4,
+          0.08
+        ]
+      ]
+    },
+    {
+      "from": "m1",
+      "to": "m2",
+      "kind": "channel",
+      "width": 0.05,
+      "control": [
+        [
+          0.42,
+          0.17
+        ]
+      ]
+    },
+    {
+      "from": "m2",
+      "to": "m3",
+      "kind": "channel",
+      "width": 0.05,
+      "control": [
+        [
+          0.4,
+          0.25
+        ]
+      ]
+    },
+    {
+      "from": "m3",
+      "to": "hook_top",
+      "kind": "channel",
+      "width": 0.05,
+      "control": [
+        [
+          0.53,
+          0.32
+        ]
+      ]
+    },
+    {
+      "from": "hook_top",
+      "to": "hook_end",
+      "kind": "arm",
+      "width": 0.048,
+      "control": [
+        [
+          0.63,
+          0.4
+        ],
+        [
+          0.67,
+          0.52
+        ],
+        [
+          0.56,
+          0.6
+        ]
+      ]
+    },
+    {
+      "from": "hook_end",
+      "to": "mouth",
+      "kind": "outflow",
+      "width": 0.055,
+      "control": [
+        [
+          0.5,
+          0.68
+        ],
+        [
+          0.66,
+          0.8
+        ],
+        [
+          0.78,
+          0.88
+        ]
+      ]
+    }
+  ],
+  "rules": {
+    "scale_km": [
+      3.0,
+      12.0
+    ],
+    "islands": {
+      "count": [
+        1,
+        1
+      ],
+      "chain_along_flow": false,
+      "note": "одна суша внутри крюка, с 穴"
+    },
+    "branches": {
+      "arms": 1,
+      "enclosing": false
+    },
+    "narrowings": {
+      "min_count": 1
+    },
+    "meander": {
+      "bends_min": 3,
+      "zigzag": true
+    },
+    "outflow": {
+      "kind": [
+        "river",
+        "channel"
+      ],
+      "required": true,
+      "opposite_to_source": false,
+      "note": "выход наискось вниз-вправо: 斜飛 — вода не задерживается"
+    },
+    "reading_check": "толкование 斜飛 как невыгодной формы — только по абзацу слева от рисунка (см. meta.meaning)"
+  },
+  "xue": {
+    "x": 0.45,
+    "y": 0.45,
+    "anchor": "на суше внутри крюка извилистого русла"
+  }
+}

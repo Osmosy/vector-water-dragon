@@ -1,139 +1,75 @@
 {
   "template": "T-001",
-  "version": 2,
+  "version": 3,
   "coord": "normalized",
   "nodes": [
     {
       "id": "source",
       "kind": "source",
-      "x": 0.74,
-      "y": 0.04,
-      "note": "вход справа сверху"
+      "x": 0.49,
+      "y": 0.03,
+      "note": "вход в озеро сверху"
     },
     {
-      "id": "b1",
+      "id": "lake_top",
       "kind": "bend",
-      "x": 0.58,
-      "y": 0.13
+      "x": 0.47,
+      "y": 0.2
     },
     {
-      "id": "b2",
-      "kind": "bend",
-      "x": 0.7,
-      "y": 0.23
-    },
-    {
-      "id": "b3",
-      "kind": "bend",
-      "x": 0.54,
-      "y": 0.34
-    },
-    {
-      "id": "b4",
-      "kind": "bend",
-      "x": 0.64,
-      "y": 0.45
-    },
-    {
-      "id": "b5",
-      "kind": "bend",
-      "x": 0.48,
-      "y": 0.56
-    },
-    {
-      "id": "pool_l1",
+      "id": "lake",
       "kind": "pool",
-      "x": 0.5383,
-      "y": 0.1449,
-      "rx": 0.075,
-      "ry": 0.052,
-      "note": "лопасть слева (первая)"
+      "x": 0.47,
+      "y": 0.46,
+      "rx": 0.33,
+      "ry": 0.28,
+      "note": "озеро-разлив: вода стоит и собирает острова (湖蕩)"
     },
     {
-      "id": "pool_r1",
-      "kind": "pool",
-      "x": 0.7098,
-      "y": 0.2687,
-      "rx": 0.07,
-      "ry": 0.048,
-      "note": "лопасть справа (первая)"
-    },
-    {
-      "id": "pool_l2",
-      "kind": "pool",
-      "x": 0.482,
-      "y": 0.4119,
-      "rx": 0.075,
-      "ry": 0.05,
-      "note": "лопасть слева (вторая)"
-    },
-    {
-      "id": "pool_r2",
-      "kind": "pool",
-      "x": 0.6569,
-      "y": 0.521,
-      "rx": 0.07,
-      "ry": 0.048,
-      "note": "лопасть справа (вторая)"
-    },
-    {
-      "id": "pool_l3",
-      "kind": "pool",
-      "x": 0.3873,
-      "y": 0.6924,
-      "rx": 0.065,
-      "ry": 0.045,
-      "note": "лопасть слева (третья)"
-    },
-    {
-      "id": "b6",
-      "kind": "bend",
-      "x": 0.54,
-      "y": 0.66
-    },
-    {
-      "id": "split_low",
-      "kind": "split",
-      "x": 0.5,
-      "y": 0.71,
-      "note": "нижняя развилка: русло обходит сушу с 穴 с двух сторон"
-    },
-    {
-      "id": "pool_r3",
-      "kind": "pool",
-      "x": 0.63,
-      "y": 0.76,
-      "rx": 0.065,
-      "ry": 0.045,
-      "note": "лопасть справа (третья), у выхода"
-    },
-    {
-      "id": "island_xue",
+      "id": "island_center",
       "kind": "island",
+      "x": 0.45,
+      "y": 0.4,
+      "rx": 0.105,
+      "ry": 0.072,
+      "note": "центральный овальный остров: на нём 穴"
+    },
+    {
+      "id": "island_long",
+      "kind": "island",
+      "x": 0.47,
+      "y": 0.66,
+      "rx": 0.055,
+      "ry": 0.125,
+      "note": "вытянутый остров ниже центрального"
+    },
+    {
+      "id": "island_small_l",
+      "kind": "island",
+      "x": 0.25,
+      "y": 0.55,
+      "rx": 0.03,
+      "ry": 0.02
+    },
+    {
+      "id": "island_small_r",
+      "kind": "island",
+      "x": 0.7,
+      "y": 0.52,
+      "rx": 0.034,
+      "ry": 0.022
+    },
+    {
+      "id": "merge",
+      "kind": "merge",
       "x": 0.44,
       "y": 0.8,
-      "rx": 0.062,
-      "ry": 0.045,
-      "note": "суша внутри нижнего изгиба: на ней стоит 穴, у метки 甲寅"
-    },
-    {
-      "id": "merge_low",
-      "kind": "merge",
-      "x": 0.36,
-      "y": 0.89,
-      "note": "сход рукавов у выхода"
-    },
-    {
-      "id": "narrow",
-      "kind": "bend",
-      "x": 0.32,
-      "y": 0.93,
-      "note": "сужение перед выходом"
+      "note": "сужение на выходе из озера"
     },
     {
       "id": "mouth",
       "kind": "mouth",
-      "x": 0.24,
+      "x": 0.4,
       "y": 0.97,
       "note": "выход вниз"
     }
@@ -141,174 +77,57 @@
   "edges": [
     {
       "from": "source",
-      "to": "b1",
+      "to": "lake_top",
       "kind": "channel",
-      "width": 0.05,
-      "control": [
-        [
-          0.66,
-          0.07
-        ]
-      ]
+      "width": 0.07
     },
     {
-      "from": "b1",
-      "to": "b2",
+      "from": "lake_top",
+      "to": "merge",
       "kind": "channel",
-      "width": 0.05,
-      "control": [
-        [
-          0.6,
-          0.18
-        ]
-      ]
+      "width": 0.09
     },
     {
-      "from": "b2",
-      "to": "b3",
-      "kind": "channel",
-      "width": 0.05,
-      "control": [
-        [
-          0.66,
-          0.29
-        ]
-      ]
-    },
-    {
-      "from": "b3",
-      "to": "b4",
-      "kind": "channel",
-      "width": 0.05,
-      "control": [
-        [
-          0.56,
-          0.4
-        ]
-      ]
-    },
-    {
-      "from": "b4",
-      "to": "b5",
-      "kind": "channel",
-      "width": 0.05,
-      "control": [
-        [
-          0.58,
-          0.5
-        ]
-      ]
-    },
-    {
-      "from": "b5",
-      "to": "b6",
-      "kind": "channel",
-      "width": 0.05,
-      "control": [
-        [
-          0.5,
-          0.62
-        ]
-      ]
-    },
-    {
-      "from": "b6",
-      "to": "split_low",
-      "kind": "channel",
-      "width": 0.048
-    },
-    {
-      "from": "split_low",
-      "to": "merge_low",
-      "kind": "arm",
-      "width": 0.042,
-      "control": [
-        [
-          0.3,
-          0.76
-        ]
-      ]
-    },
-    {
-      "from": "split_low",
-      "to": "merge_low",
-      "kind": "arm",
-      "width": 0.042,
-      "control": [
-        [
-          0.62,
-          0.86
-        ]
-      ]
-    },
-    {
-      "from": "merge_low",
-      "to": "narrow",
-      "kind": "channel",
-      "width": 0.048
-    },
-    {
-      "from": "narrow",
+      "from": "merge",
       "to": "mouth",
       "kind": "outflow",
-      "width": 0.075
+      "width": 0.08
     }
   ],
   "rules": {
     "scale_km": [
-      10.0,
-      30.0
+      5.0,
+      20.0
     ],
     "islands": {
       "count": [
-        1,
-        1
+        3,
+        6
       ],
-      "chain_along_flow": true,
-      "note": "суша одна, внутри нижнего изгиба; 穴 стоит на ней, а не в воде"
-    },
-    "lobes": {
-      "count": 6,
-      "sides": {
-        "left": 3,
-        "right": 3
-      },
-      "note": "«жемчужины» — выпуклые лопасти по сторонам русла, а не отдельные круги на нитке"
+      "chain_along_flow": false,
+      "note": "центральный овальный с 穴, ниже вытянутый, по бокам мелкие"
     },
     "branches": {
-      "arms": 2,
-      "arms_per_side": [
-        1,
-        1
-      ],
-      "enclosing": true,
-      "note": "внизу русло делится и обходит сушу с 穴"
+      "arms": 1,
+      "enclosing": false
     },
     "narrowings": {
-      "min_count": 2,
-      "alternate_with_widening": true
-    },
-    "meander": {
-      "bends_min": 5,
-      "zigzag": true
+      "min_count": 1
     },
     "outflow": {
       "kind": [
-        "sea",
-        "large_bay"
+        "bay",
+        "lake",
+        "sea"
       ],
-      "required": true,
-      "sea": {
-        "x": 0.27,
-        "y": 1.02,
-        "rx": 0.45,
-        "ry": 0.1
-      }
-    }
+      "required": true
+    },
+    "candidates_for": "T-001 (жемчужное ожерелье, Нью-Йорк)",
+    "candidate": "A — SLJ-2-05; вариант B — T-004 (SLJ-2-07); выбор за специалистом"
   },
   "xue": {
-    "x": 0.44,
-    "y": 0.8,
-    "anchor": "на суше внутри нижнего изгиба, у метки 甲寅"
+    "x": 0.45,
+    "y": 0.4,
+    "anchor": "центр овального острова среди воды"
   }
 }

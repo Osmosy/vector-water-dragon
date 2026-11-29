@@ -12,8 +12,12 @@
 | Часть | Где | Состояние |
 |---|---|---|
 | Схема шаблона | `schema/graph.schema.json` | обязательные поля, виды узлов и рёбер, правила масштаба |
-| Шаблон T-001 采[木/水]母連珠格 | `templates/T-001/` | `graph.json`, `meta.yaml`, `mask.png` 512², `drawing.svg`; сверен с листом 99 |
-| Шаблон T-002 曲水朝堂格 | `templates/T-002/` | то же; сверен с листом 7 (卷一) |
+| Шаблон T-001 湖蕩聚砂格 (SLJ-2-05) | `templates/T-001/` | кандидат A формы «жемчужное ожерелье» (Нью-Йорк) |
+| Шаблон T-002 曲水朝堂格 (SLJ-1-07) | `templates/T-002/` | Петербург; без изменений |
+| Шаблон T-003 曲水斜飛格 (SLJ-2-03) | `templates/T-003/` | Астана, Ишим: вода уходит наискось |
+| Шаблон T-004 湖蕩聚砂格 (SLJ-2-07) | `templates/T-004/` | кандидат B того же «ожерелья»: цепочка жемчужин |
+| Шаблон T-005 連珠格 (SLJ-X2-39) | `templates/T-005/` | самостоятельная форма, статус `future` |
+| Общее у всех | — | `graph.json` (единственный источник), `meta.yaml`, `mask.png` 512², `drawing.svg` |
 | Каталог и проверка схемы | `src/waterdragon/catalog.py` | валидатор без внешних зависимостей, нарушения называются с путём |
 | Наложение и метрики | `src/waterdragon/overlay.py` | подобие (поворот, масштаб, сдвиг), IoU, chamfer, положение 穴 |
 | Отрисовка шаблонов | `src/waterdragon/render.py` | маска и SVG **пересчитываются из `graph.json`**, без чужих перерисовок |
@@ -27,6 +31,8 @@
 python -m pytest -q                                   # 13 проверок, без сети
 python scripts/make_templates.py                      # пересобрать mask.png и drawing.svg из graph.json
 python scripts/check_templates.py                     # проверить граф, маску и «穴 на суше»
+python scripts/fit_example.py --template T-001 --mask <water_mask.tif> --at 40.706,-74.009 \
+    --out examples/T-001-new-york                      # наложить шаблон на реальную воду
 python scripts/fit_example.py --template T-001 \
     --mask path/to/water_mask.tif --at "40.706,-74.009" \
     --xue-expected "40.706,-74.009" --out examples/T-001-new-york

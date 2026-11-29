@@ -1,0 +1,23 @@
+{
+ "template": "T-004",
+ "mask": "/tmp/sil-ny/water_mask.tif",
+ "site": "40.706,-74.009",
+ "fit": {
+  "rotate_deg": 40.0,
+  "scale": 0.29,
+  "shift_px": [
+   -2.6,
+   -2.9
+  ],
+  "iou": 0.039,
+  "chamfer_px": 43.63,
+  "xue_px": [
+   128.0,
+   128.0
+  ]
+ },
+ "xue_lat": 40.705863,
+ "xue_lon": -74.008824,
+ "xue_offset_m": 21.2,
+ "xue_expected": "40.706,-74.009"
+}

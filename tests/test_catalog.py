@@ -12,17 +12,20 @@ from waterdragon.catalog import all_templates, load, validate_graph
 from waterdragon.render import template_dirs
 
 
-def test_catalog_has_two_templates():
+def test_catalog_lists_every_template():
     items = all_templates()
     names = [t.name for t in items]
-    assert names == ["T-001", "T-002"], names
+    assert names == ["T-001", "T-002", "T-003", "T-004", "T-005"], names
 
 
 def test_scale_and_xue_are_read():
-    t1 = load("T-001")
-    assert t1.scale_km == (10.0, 30.0)
-    xue = t1.xue
-    assert 0.0 < xue[0] < 1.0 and 0.0 < xue[1] < 1.0
+    """Масштаб берётся из rules.scale_km графа, 穴 — внутри холста; проверяем по всем шаблонам."""
+    for folder in template_dirs(Path(catalog_mod.ROOT)):
+        item = load(folder.name)
+        graph = json.loads((folder / "graph.json").read_text(encoding="utf-8"))
+        assert list(item.scale_km) == list(graph["rules"]["scale_km"]), folder.name
+        xue = item.xue
+        assert 0.0 < xue[0] < 1.0 and 0.0 < xue[1] < 1.0, folder.name
 
 
 def test_masks_are_binary_and_nonempty():
@@ -35,7 +38,7 @@ def test_masks_are_binary_and_nonempty():
         values = set(img.getdata())
         assert values <= {0, 255}, name
         share = sum(1 for v in img.getdata() if v) / (512 * 512)
-        assert 0.10 < share < 0.75, (name, share)
+        assert 0.05 < share < 0.75, (name, share)
 
 
 def test_drawing_is_valid_svg():

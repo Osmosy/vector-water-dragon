@@ -1,0 +1,22 @@
+{
+ "template": "T-003",
+ "mask": "/tmp/sil-astana/water_mask.tif",
+ "site": "51.1694,71.4491",
+ "fit": {
+  "rotate_deg": 230.0,
+  "scale": 0.29,
+  "shift_px": [
+   -4.5,
+   0.9
+  ],
+  "iou": 0.024,
+  "chamfer_px": 39.22,
+  "xue_px": [
+   128.0,
+   128.0
+  ]
+ },
+ "xue_lat": 51.169261,
+ "xue_lon": 71.449307,
+ "xue_offset_m": null
+}

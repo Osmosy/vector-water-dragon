@@ -1,16 +1,16 @@
 {
  "template": "T-001",
- "mask": "/home/lenovo/projects/vector-geo-site/examples/silhouette/new-york/water_mask.tif",
+ "mask": "/tmp/sil-ny/water_mask.tif",
  "site": "40.706,-74.009",
  "fit": {
-  "rotate_deg": 340.0,
-  "scale": 0.65,
+  "rotate_deg": 265.0,
+  "scale": 0.45,
   "shift_px": [
-   -0.3,
-   1.6
+   -11.2,
+   5.0
   ],
-  "iou": 0.164,
-  "chamfer_px": 21.56,
+  "iou": 0.058,
+  "chamfer_px": 37.95,
   "xue_px": [
    128.0,
    128.0
