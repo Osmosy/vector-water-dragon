@@ -15,17 +15,17 @@
    "iou": 0.163,
    "chamfer": 59.1,
    "rotate": 190.0,
-   "bg_n": 52,
+   "bg_n": 58,
    "centre_px": [
     833.5,
     833.5
    ],
-   "bg_iou_median": 0.134,
-   "bg_iou_p95": 0.276,
+   "bg_iou_median": 0.132,
+   "bg_iou_p95": 0.269,
    "chamfer_km": 5.17,
-   "pct_iou": 63.5,
-   "bg_chamfer_median": 73.7,
-   "pct_chamfer": 67.3
+   "pct_iou": 63.8,
+   "bg_chamfer_median": 75.8,
+   "pct_chamfer": 67.2
   },
   {
    "template": "T-002",
@@ -35,17 +35,17 @@
    "iou": 0.124,
    "chamfer": 53.0,
    "rotate": 80.0,
-   "bg_n": 54,
+   "bg_n": 60,
    "centre_px": [
     833.5,
     833.5
    ],
-   "bg_iou_median": 0.089,
-   "bg_iou_p95": 0.197,
+   "bg_iou_median": 0.081,
+   "bg_iou_p95": 0.209,
    "chamfer_km": 2.78,
-   "pct_iou": 81.5,
-   "bg_chamfer_median": 57.4,
-   "pct_chamfer": 61.1
+   "pct_iou": 81.7,
+   "bg_chamfer_median": 64.3,
+   "pct_chamfer": 68.3
   },
   {
    "template": "T-003",
@@ -55,17 +55,17 @@
    "iou": 0.102,
    "chamfer": 60.8,
    "rotate": 80.0,
-   "bg_n": 54,
+   "bg_n": 60,
    "centre_px": [
     833.5,
     833.5
    ],
-   "bg_iou_median": 0.078,
-   "bg_iou_p95": 0.158,
+   "bg_iou_median": 0.072,
+   "bg_iou_p95": 0.149,
    "chamfer_km": 3.19,
-   "pct_iou": 72.2,
-   "bg_chamfer_median": 65.6,
-   "pct_chamfer": 61.1
+   "pct_iou": 68.3,
+   "bg_chamfer_median": 74.4,
+   "pct_chamfer": 58.3
   },
   {
    "template": "T-004",
@@ -75,17 +75,17 @@
    "iou": 0.184,
    "chamfer": 82.7,
    "rotate": 215.0,
-   "bg_n": 54,
+   "bg_n": 60,
    "centre_px": [
     833.5,
     833.5
    ],
-   "bg_iou_median": 0.119,
-   "bg_iou_p95": 0.395,
+   "bg_iou_median": 0.102,
+   "bg_iou_p95": 0.442,
    "chamfer_km": 4.34,
-   "pct_iou": 75.9,
-   "bg_chamfer_median": 69.5,
-   "pct_chamfer": 37.0
+   "pct_iou": 78.3,
+   "bg_chamfer_median": 73.7,
+   "pct_chamfer": 41.7
   },
   {
    "template": "T-005",
@@ -95,17 +95,17 @@
    "iou": 0.116,
    "chamfer": 65.2,
    "rotate": 35.0,
-   "bg_n": 45,
+   "bg_n": 50,
    "centre_px": [
     833.5,
     833.5
    ],
-   "bg_iou_median": 0.117,
+   "bg_iou_median": 0.116,
    "bg_iou_p95": 0.246,
    "chamfer_km": 8.56,
-   "pct_iou": 44.4,
-   "bg_chamfer_median": 63.0,
-   "pct_chamfer": 46.7
+   "pct_iou": 50.0,
+   "bg_chamfer_median": 66.3,
+   "pct_chamfer": 50.0
   }
  ],
  "islands": [
@@ -113,9 +113,9 @@
    "template": "T-001",
    "place": "new-york",
    "iou": 0.173,
-   "bg_median": 0.281,
-   "bg_n": 15,
-   "pct": 33.3,
+   "bg_median": 0.207,
+   "bg_n": 17,
+   "pct": 35.3,
    "islands_template": 4,
    "islands_site": 14,
    "areas_site": [
@@ -131,9 +131,9 @@
    "template": "T-004",
    "place": "new-york",
    "iou": 0.139,
-   "bg_median": 0.049,
-   "bg_n": 11,
-   "pct": 54.5,
+   "bg_median": 0.051,
+   "bg_n": 14,
+   "pct": 64.3,
    "islands_template": 6,
    "islands_site": 7,
    "areas_site": [

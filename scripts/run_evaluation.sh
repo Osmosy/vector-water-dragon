@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Полный прогон протокола: 18 фоновых акваторий по миру, окно по масштабу формы.
+# Полный прогон протокола: 20 фоновых акваторий по миру, окно по масштабу формы.
+# Маски: geosite silhouette --radius 50 --out DIR -- "<lat,lon>"   (минус без «--» argparse
+# считает флагом и падает с «required: place» — на этом сорвались Сидней и Буэнос-Айрес).
+# Берутся только маски, ближе 20 км к примеру не лежащие (исключение считает evaluate.py).
 set -euo pipefail
 cd "$HOME/projects/vector-water-dragon"
 PY="$HOME/projects/vector-geo-site/.venv/bin/python"
@@ -29,4 +32,6 @@ exec "$PY" scripts/evaluate.py \
   --place "seoul:/tmp/bg/seoul/water_mask.tif:37.53,126.99" \
   --place "tokyo:/tmp/bg/tokyo/water_mask.tif:35.65,139.76" \
   --place "vancouver:/tmp/bg/vancouver/water_mask.tif:49.28,-123.12" \
-  --place "mumbai:/tmp/bg/mumbai/water_mask.tif:19.05,72.84"
+  --place "mumbai:/tmp/bg/mumbai/water_mask.tif:19.05,72.84" \
+  --place "sydney:/tmp/bg/sydney/water_mask.tif:-33.86,151.21" \
+  --place "buenos-aires:/tmp/bg/buenos-aires/water_mask.tif:-34.60,-58.38"
