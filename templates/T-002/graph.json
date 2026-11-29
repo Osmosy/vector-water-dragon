@@ -1,0 +1,38 @@
+{
+  "template": "T-002",
+  "version": 1,
+  "coord": "normalized",
+  "nodes": [
+    {"id": "source", "kind": "source", "x": 0.5, "y": 0.02, "note": "петляющий исток: 之 / 玄"},
+    {"id": "bend_1", "kind": "bend", "x": 0.66, "y": 0.14},
+    {"id": "bend_2", "kind": "bend", "x": 0.34, "y": 0.26},
+    {"id": "bend_3", "kind": "bend", "x": 0.62, "y": 0.34},
+    {"id": "split", "kind": "split", "x": 0.5, "y": 0.40},
+    {"id": "hall", "kind": "island", "x": 0.5, "y": 0.60, "rx": 0.075, "ry": 0.075,
+     "note": "зал (堂): небольшой округлый остров в центре вложенных дуг"},
+    {"id": "pool", "kind": "pool", "x": 0.5, "y": 0.88, "note": "чаша стока напротив истока"},
+    {"id": "mouth", "kind": "mouth", "x": 0.5, "y": 0.97, "note": "залив, озеро или море"}
+  ],
+  "edges": [
+    {"from": "source", "to": "split", "kind": "channel", "width": 0.075,
+     "control": [[0.66, 0.14], [0.34, 0.26], [0.62, 0.34]]},
+    {"from": "split", "to": "pool", "kind": "arm", "width": 0.085,
+     "control": [[0.10, 0.52], [0.42, 0.80]]},
+    {"from": "split", "to": "pool", "kind": "arm", "width": 0.085,
+     "control": [[0.90, 0.52], [0.58, 0.80]]},
+    {"from": "split", "to": "pool", "kind": "arm", "width": 0.065,
+     "control": [[0.26, 0.56], [0.46, 0.78]]},
+    {"from": "split", "to": "pool", "kind": "arm", "width": 0.065,
+     "control": [[0.74, 0.56], [0.54, 0.78]]},
+    {"from": "pool", "to": "mouth", "kind": "outflow", "width": 0.20}
+  ],
+  "rules": {
+    "scale_km": [5.0, 25.0],
+    "meander": {"sinuosity_min": 1.5, "bends_min": 3},
+    "branches": {"arms_per_side": [2, 3], "nested_arcs": true},
+    "concavity": {"toward_center": true, "reject_outward": "反弓"},
+    "islands": {"center_round": true, "count": [1, 2]},
+    "outflow": {"kind": ["bay", "lake", "sea"], "opposite_to_source": true}
+  },
+  "xue": {"x": 0.5, "y": 0.60, "anchor": "центр вложенных дуг — зал (堂)"}
+}

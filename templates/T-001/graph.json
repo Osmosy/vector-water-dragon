@@ -1,0 +1,34 @@
+{
+  "template": "T-001",
+  "version": 1,
+  "coord": "normalized",
+  "nodes": [
+    {"id": "source", "kind": "source", "x": 0.5, "y": 0.02, "note": "одно главное русло сверху"},
+    {"id": "split_a", "kind": "split", "x": 0.5, "y": 0.18},
+    {"id": "pearl_1", "kind": "island", "x": 0.5, "y": 0.35, "rx": 0.095, "ry": 0.130,
+     "note": "первая жемчужина: крупная и вытянутая"},
+    {"id": "pearl_2", "kind": "island", "x": 0.5, "y": 0.565, "rx": 0.055, "ry": 0.045},
+    {"id": "pearl_3", "kind": "island", "x": 0.5, "y": 0.700, "rx": 0.040, "ry": 0.032},
+    {"id": "bowl_1", "kind": "pool", "x": 0.5, "y": 0.44, "note": "расширение между жемчужинами"},
+    {"id": "bowl_2", "kind": "pool", "x": 0.5, "y": 0.59},
+    {"id": "merge", "kind": "merge", "x": 0.5, "y": 0.80},
+    {"id": "narrow", "kind": "bend", "x": 0.5, "y": 0.86, "note": "сужение перед выходом"},
+    {"id": "mouth", "kind": "mouth", "x": 0.5, "y": 0.97, "note": "выход в море или большой залив"}
+  ],
+  "edges": [
+    {"from": "source", "to": "split_a", "kind": "channel", "width": 0.20},
+    {"from": "split_a", "to": "merge", "kind": "arm", "width": 0.13,
+     "control": [[0.24, 0.30], [0.26, 0.55]]},
+    {"from": "split_a", "to": "merge", "kind": "arm", "width": 0.13,
+     "control": [[0.76, 0.30], [0.74, 0.55]]},
+    {"from": "merge", "to": "mouth", "kind": "outflow", "width": 0.26}
+  ],
+  "rules": {
+    "scale_km": [10.0, 30.0],
+    "islands": {"count": [2, 4], "chain_along_flow": true, "first_elongation_min": 3.0},
+    "branches": {"arms": 2, "enclosing": true},
+    "narrowings": {"min_count": 2, "alternate_with_widening": true},
+    "outflow": {"kind": ["sea", "large_bay"], "required": true}
+  },
+  "xue": {"x": 0.5, "y": 0.490, "anchor": "нижняя оконечность главного острова, у воды"}
+}

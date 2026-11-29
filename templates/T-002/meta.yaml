@@ -1,0 +1,36 @@
+template: T-002
+name_zh: 之玄朝堂
+name_ru: Извилистая вода, обращённая к залу
+name_en: Meandering Water Facing the Hall
+source:
+  edition: 水龍經 (XVII век, общественное достояние)
+  chapter: null
+  leaf: null
+  verified_against_scan: false
+  note: >-
+    Рисунок нарисован своим кодом по структурному описанию формы (ТЗ, раздел 1). Скан
+    классического издания не предоставлен; сверка со сканом не выполнена. Англоязычные
+    подписи вроде «Meandering Water Facing the Hall Pattern» использованы только как
+    подсказка, о какой форме речь, и в каталог не переносились.
+scale_km: [5, 25]
+orientation:
+  cardinal_required: false
+  given_by: flow
+  rotation_tolerance_deg: 30
+meaning:
+  canon_zh: null
+  translation: null
+  summary_ru: >-
+    Петляющий исток (之/玄), затем вложенные дуги, обнимающие зал вогнутостью к центру (抱),
+    и общая чаша стока напротив истока. Дуги, обращённые наружу (反弓), отбрасываются.
+    Точка 穴 — в центре вложенных дуг.
+examples_positive:
+  - place: Санкт-Петербург, дельта Невы
+    lat: 59.944
+    lon: 30.306
+    xue: {lat: 59.9440, lon: 30.3060, confirmed_by_specialist: false}
+    note: >-
+      Нева петляет 74 км и делится на Большую и Малую Неву, Большую, Среднюю и Малую Невки;
+      сток — Невская губа. Точка 穴 предположена у Стрелки Васильевского острова и ждёт
+      подтверждения специалиста.
+examples_negative: []

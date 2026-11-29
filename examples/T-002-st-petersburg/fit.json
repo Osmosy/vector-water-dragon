@@ -1,0 +1,23 @@
+{
+ "template": "T-002",
+ "mask": "/home/lenovo/projects/vector-geo-site/examples/silhouette/st-petersburg/water_mask.tif",
+ "site": "59.944,30.306",
+ "fit": {
+  "rotate_deg": 80.0,
+  "scale": 0.55,
+  "shift_px": [
+   -13.7,
+   -1.7
+  ],
+  "iou": 0.257,
+  "chamfer_px": 25.54,
+  "xue_px": [
+   128.0,
+   128.0
+  ]
+ },
+ "xue_lat": 59.943865,
+ "xue_lon": 30.306268,
+ "xue_offset_m": 21.2,
+ "xue_expected": "59.944,30.306"
+}
