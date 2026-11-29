@@ -1,34 +1,133 @@
 {
   "template": "T-001",
-  "version": 1,
+  "version": 3,
   "coord": "normalized",
   "nodes": [
-    {"id": "source", "kind": "source", "x": 0.5, "y": 0.02, "note": "одно главное русло сверху"},
-    {"id": "split_a", "kind": "split", "x": 0.5, "y": 0.18},
-    {"id": "pearl_1", "kind": "island", "x": 0.5, "y": 0.35, "rx": 0.095, "ry": 0.130,
-     "note": "первая жемчужина: крупная и вытянутая"},
-    {"id": "pearl_2", "kind": "island", "x": 0.5, "y": 0.565, "rx": 0.055, "ry": 0.045},
-    {"id": "pearl_3", "kind": "island", "x": 0.5, "y": 0.700, "rx": 0.040, "ry": 0.032},
-    {"id": "bowl_1", "kind": "pool", "x": 0.5, "y": 0.44, "note": "расширение между жемчужинами"},
-    {"id": "bowl_2", "kind": "pool", "x": 0.5, "y": 0.59},
-    {"id": "merge", "kind": "merge", "x": 0.5, "y": 0.80},
-    {"id": "narrow", "kind": "bend", "x": 0.5, "y": 0.86, "note": "сужение перед выходом"},
-    {"id": "mouth", "kind": "mouth", "x": 0.5, "y": 0.97, "note": "выход в море или большой залив"}
+    {
+      "id": "source",
+      "kind": "source",
+      "x": 0.49,
+      "y": 0.03,
+      "note": "вход в озеро сверху"
+    },
+    {
+      "id": "lake_top",
+      "kind": "bend",
+      "x": 0.47,
+      "y": 0.2
+    },
+    {
+      "id": "lake",
+      "kind": "pool",
+      "x": 0.47,
+      "y": 0.46,
+      "rx": 0.33,
+      "ry": 0.28,
+      "note": "озеро-разлив: вода стоит и собирает острова (湖蕩)"
+    },
+    {
+      "id": "island_center",
+      "kind": "island",
+      "x": 0.45,
+      "y": 0.4,
+      "rx": 0.105,
+      "ry": 0.072,
+      "note": "центральный овальный остров: на нём 穴"
+    },
+    {
+      "id": "island_long",
+      "kind": "island",
+      "x": 0.47,
+      "y": 0.66,
+      "rx": 0.055,
+      "ry": 0.125,
+      "note": "вытянутый остров ниже центрального"
+    },
+    {
+      "id": "island_small_l",
+      "kind": "island",
+      "x": 0.25,
+      "y": 0.55,
+      "rx": 0.03,
+      "ry": 0.02
+    },
+    {
+      "id": "island_small_r",
+      "kind": "island",
+      "x": 0.7,
+      "y": 0.52,
+      "rx": 0.034,
+      "ry": 0.022
+    },
+    {
+      "id": "merge",
+      "kind": "merge",
+      "x": 0.44,
+      "y": 0.8,
+      "note": "сужение на выходе из озера"
+    },
+    {
+      "id": "mouth",
+      "kind": "mouth",
+      "x": 0.4,
+      "y": 0.97,
+      "note": "выход вниз"
+    }
   ],
   "edges": [
-    {"from": "source", "to": "split_a", "kind": "channel", "width": 0.20},
-    {"from": "split_a", "to": "merge", "kind": "arm", "width": 0.13,
-     "control": [[0.24, 0.30], [0.26, 0.55]]},
-    {"from": "split_a", "to": "merge", "kind": "arm", "width": 0.13,
-     "control": [[0.76, 0.30], [0.74, 0.55]]},
-    {"from": "merge", "to": "mouth", "kind": "outflow", "width": 0.26}
+    {
+      "from": "source",
+      "to": "lake_top",
+      "kind": "channel",
+      "width": 0.07
+    },
+    {
+      "from": "lake_top",
+      "to": "merge",
+      "kind": "channel",
+      "width": 0.09
+    },
+    {
+      "from": "merge",
+      "to": "mouth",
+      "kind": "outflow",
+      "width": 0.08
+    }
   ],
   "rules": {
-    "scale_km": [10.0, 30.0],
-    "islands": {"count": [2, 4], "chain_along_flow": true, "first_elongation_min": 3.0},
-    "branches": {"arms": 2, "enclosing": true},
-    "narrowings": {"min_count": 2, "alternate_with_widening": true},
-    "outflow": {"kind": ["sea", "large_bay"], "required": true}
+    "scale_km": [
+      5.0,
+      20.0
+    ],
+    "islands": {
+      "count": [
+        3,
+        6
+      ],
+      "chain_along_flow": false,
+      "note": "центральный овальный с 穴, ниже вытянутый, по бокам мелкие"
+    },
+    "branches": {
+      "arms": 1,
+      "enclosing": false
+    },
+    "narrowings": {
+      "min_count": 1
+    },
+    "outflow": {
+      "kind": [
+        "bay",
+        "lake",
+        "sea"
+      ],
+      "required": true
+    },
+    "candidates_for": "T-001 (жемчужное ожерелье, Нью-Йорк)",
+    "candidate": "A — SLJ-2-05; вариант B — T-001b (SLJ-2-07)"
   },
-  "xue": {"x": 0.5, "y": 0.490, "anchor": "нижняя оконечность главного острова, у воды"}
+  "xue": {
+    "x": 0.45,
+    "y": 0.4,
+    "anchor": "центр овального острова среди воды"
+  }
 }

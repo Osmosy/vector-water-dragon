@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Собрать растровые и векторные артефакты шаблонов из структурного описания.
+"""Пересчитать `mask.png` и `drawing.svg` всех шаблонов из их `graph.json`.
 
-Запускать после правки `graph.json`/`meta.yaml` или кода отрисовки:
+Запускать после правки `graph.json`/`meta.yaml`:
 
     python scripts/make_templates.py
 
-Рисунок делается своим кодом (см. `waterdragon/draw.py`): никакие чужие перерисовки не
-трассируются и в каталог не попадают.
+Единственный источник формы — `graph.json` (см. `waterdragon/render.py`): маска и рисунок
+пересчитываются, руками не правятся. Чужие перерисовки не трассируются.
 """
 
 from __future__ import annotations
@@ -17,13 +17,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from waterdragon.draw import build_all  # noqa: E402
+from waterdragon.render import build_all  # noqa: E402
 
 
 def main() -> int:
     built = build_all(ROOT)
     for name in built:
-        print(f"{name}: mask.png и drawing.svg собраны")
+        print(f"{name}")
     return 0
 
 
