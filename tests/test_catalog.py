@@ -9,7 +9,7 @@ import pytest
 
 from waterdragon import catalog as catalog_mod
 from waterdragon.catalog import all_templates, load, validate_graph
-from waterdragon.draw import TEMPLATES
+from waterdragon.render import template_dirs
 
 
 def test_catalog_has_two_templates():
@@ -28,8 +28,8 @@ def test_scale_and_xue_are_read():
 def test_masks_are_binary_and_nonempty():
     from PIL import Image
 
-    for name in TEMPLATES:
-        folder = Path(catalog_mod.ROOT) / "templates" / name
+    for folder in template_dirs(Path(catalog_mod.ROOT)):
+        name = folder.name
         img = Image.open(folder / "mask.png").convert("L")
         assert img.size == (512, 512)
         values = set(img.getdata())
@@ -41,30 +41,30 @@ def test_masks_are_binary_and_nonempty():
 def test_drawing_is_valid_svg():
     import xml.etree.ElementTree as ET
 
-    for name in TEMPLATES:
-        svg = Path(catalog_mod.ROOT) / "templates" / name / "drawing.svg"
+    for folder in template_dirs(Path(catalog_mod.ROOT)):
+        name = folder.name
+        svg = folder / "drawing.svg"
         root = ET.parse(svg).getroot()
         assert root.tag.endswith("svg")
 
 
-def test_xue_sits_near_water():
-    """穴 — точка на суше у воды: у T-001 это оконечность острова, у T-002 центр дуг.
+def test_xue_is_on_land_and_near_water():
+    """穴 — точка на суше у воды: в самой точке сухо, вода — рядом, в пределах 90 px.
 
-    Поэтому проверяется не «вода в самой точке», а «вода рядом»: у зала T-002 остров
-    радиусом 38 px, и вода начинается за ним.
+    Проверка родилась из ошибки: 穴, поставленная внутри водной «жемчужины», для фэншуй
+    неверна, а по маске выглядит правдоподобно.
     """
     import numpy as np
     from PIL import Image
 
-    for name in TEMPLATES:
-        folder = Path(catalog_mod.ROOT) / "templates" / name
+    for folder in template_dirs(Path(catalog_mod.ROOT)):
+        name = folder.name
         mask = np.asarray(Image.open(folder / "mask.png").convert("L")) > 127
         x, y = load(name).xue
         px, py = int(x * 511), int(y * 511)
-        window = mask[max(0, py - 70):py + 71, max(0, px - 70):px + 71]
-        assert window.size and window.any(), f"{name}: в 70 px от 穴 нет воды"
-        share = window.mean()
-        assert 0.2 < share < 0.98, (name, share)
+        assert not mask[py, px], f"{name}: 穴 стоит в воде"
+        window = mask[max(0, py - 90):py + 91, max(0, px - 90):px + 91]
+        assert window.any(), f"{name}: в 90 px от 穴 нет воды"
 
 
 def test_broken_graph_is_rejected(tmp_path):
@@ -83,9 +83,11 @@ def test_real_graph_passes_validation():
         assert validate_graph(graph) == []
 
 
-def test_meta_marks_scan_not_verified():
+def test_meta_points_to_the_scan():
+    """Рисунок теперь сверен с вырезкой: в meta должны быть лист и признак сверки."""
     for name in ("T-001", "T-002"):
         meta = load(name).meta
-        assert meta["source"]["verified_against_scan"] is False, \
-            "сверки со сканом не было — и в meta это должно быть видно"
+        assert meta["source"]["verified_against_scan"] is True, name
+        assert meta["source"]["leaf"], name
+        assert meta["source"]["crop"], name
         assert meta["examples_positive"]

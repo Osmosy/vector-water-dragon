@@ -1,38 +1,309 @@
 {
   "template": "T-002",
-  "version": 1,
+  "version": 2,
   "coord": "normalized",
   "nodes": [
-    {"id": "source", "kind": "source", "x": 0.5, "y": 0.02, "note": "петляющий исток: 之 / 玄"},
-    {"id": "bend_1", "kind": "bend", "x": 0.66, "y": 0.14},
-    {"id": "bend_2", "kind": "bend", "x": 0.34, "y": 0.26},
-    {"id": "bend_3", "kind": "bend", "x": 0.62, "y": 0.34},
-    {"id": "split", "kind": "split", "x": 0.5, "y": 0.40},
-    {"id": "hall", "kind": "island", "x": 0.5, "y": 0.60, "rx": 0.075, "ry": 0.075,
-     "note": "зал (堂): небольшой округлый остров в центре вложенных дуг"},
-    {"id": "pool", "kind": "pool", "x": 0.5, "y": 0.88, "note": "чаша стока напротив истока"},
-    {"id": "mouth", "kind": "mouth", "x": 0.5, "y": 0.97, "note": "залив, озеро или море"}
+    {
+      "id": "source",
+      "kind": "source",
+      "x": 0.46,
+      "y": 0.03,
+      "note": "петляющий вход сверху: 之 / 玄"
+    },
+    {
+      "id": "m1",
+      "kind": "bend",
+      "x": 0.55,
+      "y": 0.09
+    },
+    {
+      "id": "m2",
+      "kind": "bend",
+      "x": 0.39,
+      "y": 0.15
+    },
+    {
+      "id": "m3",
+      "kind": "bend",
+      "x": 0.53,
+      "y": 0.22
+    },
+    {
+      "id": "m4",
+      "kind": "bend",
+      "x": 0.44,
+      "y": 0.29
+    },
+    {
+      "id": "split",
+      "kind": "split",
+      "x": 0.45,
+      "y": 0.4,
+      "note": "развилка: вода раскрывается широким V, дуги начинаются по сторонам и открыты сверху"
+    },
+    {
+      "id": "arm_l",
+      "kind": "bend",
+      "x": 0.21,
+      "y": 0.47,
+      "note": "верхний конец левых дуг"
+    },
+    {
+      "id": "arm_r",
+      "kind": "bend",
+      "x": 0.69,
+      "y": 0.47,
+      "note": "верхний конец правых дуг"
+    },
+    {
+      "id": "hall",
+      "kind": "island",
+      "x": 0.45,
+      "y": 0.66,
+      "rx": 0.07,
+      "ry": 0.068,
+      "note": "завиток-остров («зал»): на нём стоит 穴; сверху он открыт, вода над ним не смыкается"
+    },
+    {
+      "id": "merge",
+      "kind": "merge",
+      "x": 0.33,
+      "y": 0.88,
+      "note": "сход дуг в чашу стока"
+    },
+    {
+      "id": "mouth",
+      "kind": "mouth",
+      "x": 0.23,
+      "y": 0.97,
+      "note": "выход вниз-влево"
+    }
   ],
   "edges": [
-    {"from": "source", "to": "split", "kind": "channel", "width": 0.075,
-     "control": [[0.66, 0.14], [0.34, 0.26], [0.62, 0.34]]},
-    {"from": "split", "to": "pool", "kind": "arm", "width": 0.085,
-     "control": [[0.10, 0.52], [0.42, 0.80]]},
-    {"from": "split", "to": "pool", "kind": "arm", "width": 0.085,
-     "control": [[0.90, 0.52], [0.58, 0.80]]},
-    {"from": "split", "to": "pool", "kind": "arm", "width": 0.065,
-     "control": [[0.26, 0.56], [0.46, 0.78]]},
-    {"from": "split", "to": "pool", "kind": "arm", "width": 0.065,
-     "control": [[0.74, 0.56], [0.54, 0.78]]},
-    {"from": "pool", "to": "mouth", "kind": "outflow", "width": 0.20}
+    {
+      "from": "source",
+      "to": "m1",
+      "kind": "channel",
+      "width": 0.055,
+      "control": [
+        [
+          0.5,
+          0.05
+        ]
+      ]
+    },
+    {
+      "from": "m1",
+      "to": "m2",
+      "kind": "channel",
+      "width": 0.055,
+      "control": [
+        [
+          0.46,
+          0.11
+        ]
+      ]
+    },
+    {
+      "from": "m2",
+      "to": "m3",
+      "kind": "channel",
+      "width": 0.055,
+      "control": [
+        [
+          0.46,
+          0.18
+        ]
+      ]
+    },
+    {
+      "from": "m3",
+      "to": "m4",
+      "kind": "channel",
+      "width": 0.055,
+      "control": [
+        [
+          0.49,
+          0.25
+        ]
+      ]
+    },
+    {
+      "from": "m4",
+      "to": "split",
+      "kind": "channel",
+      "width": 0.055
+    },
+    {
+      "from": "split",
+      "to": "arm_l",
+      "kind": "arm",
+      "width": 0.05
+    },
+    {
+      "from": "split",
+      "to": "arm_r",
+      "kind": "arm",
+      "width": 0.05
+    },
+    {
+      "from": "arm_l",
+      "to": "merge",
+      "kind": "arm",
+      "width": 0.048,
+      "control": [
+        [
+          0.07,
+          0.56
+        ],
+        [
+          0.06,
+          0.8
+        ],
+        [
+          0.17,
+          0.86
+        ]
+      ]
+    },
+    {
+      "from": "arm_l",
+      "to": "merge",
+      "kind": "arm",
+      "width": 0.046,
+      "control": [
+        [
+          0.24,
+          0.52
+        ],
+        [
+          0.23,
+          0.76
+        ],
+        [
+          0.28,
+          0.86
+        ]
+      ]
+    },
+    {
+      "from": "arm_r",
+      "to": "merge",
+      "kind": "arm",
+      "width": 0.046,
+      "control": [
+        [
+          0.63,
+          0.52
+        ],
+        [
+          0.61,
+          0.76
+        ],
+        [
+          0.53,
+          0.86
+        ]
+      ]
+    },
+    {
+      "from": "arm_r",
+      "to": "merge",
+      "kind": "arm",
+      "width": 0.048,
+      "control": [
+        [
+          0.77,
+          0.54
+        ],
+        [
+          0.73,
+          0.79
+        ],
+        [
+          0.6,
+          0.87
+        ]
+      ]
+    },
+    {
+      "from": "arm_r",
+      "to": "merge",
+      "kind": "arm",
+      "width": 0.048,
+      "control": [
+        [
+          0.89,
+          0.58
+        ],
+        [
+          0.84,
+          0.82
+        ],
+        [
+          0.68,
+          0.89
+        ]
+      ]
+    },
+    {
+      "from": "merge",
+      "to": "mouth",
+      "kind": "outflow",
+      "width": 0.075
+    }
   ],
   "rules": {
-    "scale_km": [5.0, 25.0],
-    "meander": {"sinuosity_min": 1.5, "bends_min": 3},
-    "branches": {"arms_per_side": [2, 3], "nested_arcs": true},
-    "concavity": {"toward_center": true, "reject_outward": "反弓"},
-    "islands": {"center_round": true, "count": [1, 2]},
-    "outflow": {"kind": ["bay", "lake", "sea"], "opposite_to_source": true}
+    "scale_km": [
+      3.0,
+      12.0
+    ],
+    "meander": {
+      "sinuosity_min": 1.5,
+      "bends_min": 4
+    },
+    "branches": {
+      "arms": 5,
+      "arms_per_side": [
+        2,
+        3
+      ],
+      "nested_arcs": true,
+      "enclosing": true,
+      "open_at_entry": true,
+      "note": "дуги начинаются ниже развилки и открыты сверху, где входит вода; над островом не замыкаются"
+    },
+    "concavity": {
+      "toward_center": true,
+      "reject_outward": "反弓"
+    },
+    "islands": {
+      "count": [
+        1,
+        1
+      ],
+      "center_round": true,
+      "chain_along_flow": false,
+      "note": "один остров-завиток в центре, с 穴"
+    },
+    "narrowings": {
+      "min_count": 1,
+      "alternate_with_widening": true
+    },
+    "outflow": {
+      "kind": [
+        "bay",
+        "lake",
+        "river"
+      ],
+      "required": true,
+      "opposite_to_source": true,
+      "note": "выход вниз-влево, хвостом"
+    }
   },
-  "xue": {"x": 0.5, "y": 0.60, "anchor": "центр вложенных дуг — зал (堂)"}
+  "xue": {
+    "x": 0.45,
+    "y": 0.65,
+    "anchor": "центр острова-завитка, «зал» лицом к воде; сверху над ним вода не смыкается"
+  }
 }
