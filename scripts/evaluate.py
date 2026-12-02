@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
-"""Протокол оценки: можно ли вообще сравнивать шаблон с реальной водой по IoU.
+"""Протокол оценки: место шаблона в фоне, положительный контроль, островная маска.
 
-Запуск:
+    python scripts/evaluate.py --out docs/evaluation.md --json docs/evaluation.json \
+        --example new-york:/tmp/sil-ny/water_mask.tif:40.706,-74.009 \
+        --place hamburg:/tmp/bg/hamburg/water_mask.tif:53.545,9.98 \
+        ...
 
-    python scripts/evaluate.py --out docs/evaluation.md --window-km 12 --n-background 140 \
-        --place new-york:/tmp/sil-ny/water_mask.tif:40.706,-74.009 \
-        --place st-petersburg:<...>/water_mask.tif:59.944,30.306 \
-        --place astana:/tmp/sil-astana/water_mask.tif:51.1694,71.4491
+Устройство протокола (правки по ревью 29.11):
 
-Что считается, и зачем именно так:
-
-1. **Окно по масштабу формы.** Шаблон занимает `rules.scale_km`, поэтому окно берётся того же
-   порядка (по умолчанию 12 км), а не 50 км: иначе и форма, и любой фон одинаково «не совпадают».
-2. **Фон.** Сотня случайных окон того же размера из тех же масок: IoU любой гавани сам по себе
-   не нулевой, и без распределения число 0,06 или 0,12 ничего не значит.
-3. **Положительный контроль.** Из маски самого шаблона делается участок: поворот, масштаб, сдвиг,
-   шум. Если поиск не находит своё же изображение, виноват поиск, а не форма.
-4. **Островная маска.** У островных форм (湖蕩聚砂格) сравнивается суша внутри воды, а не вся вода:
-   иначе результат определяется площадью акватории, а не рисунком.
-
-Никаких выводов «эта форма лучше»: на выходе — место числа в фоне (перцентиль), и его читает
-специалист.
+1. **Окно по масштабу формы.** Размер окна берётся из `rules.scale_km` шаблона с запасом:
+   `window = scale_max × 1,4`. Одно окно на все формы нельзя: 连珠 на 20–30 км в окне 12 км
+   разрезается пополам, и «один остров вместо шести» — свойство окна, а не формы.
+2. **Фон по миру и без перекрытий.** Случайные *неперекрывающиеся* окна того же размера из
+   речных и прибрежных масок по миру; окна ближе `--exclude-km` к примеру исключаются, чтобы
+   фон не содержал сам проверяемый участок.
+3. **Обе меры с явным направлением.** IoU — больше лучше; chamfer — меньше лучше. Перцентиль
+   всегда означает: «доля фоновых окон, которые ХУЖЕ нашего» (для chamfer — с большим
+   расстоянием). Тогда 90 % = лучше 90 % фона по этой мере.
+4. **Островная маска.** У островных форм сравнивается суша внутри воды; картинка маски
+   сохраняется рядом с отчётом, число и площади островов печатаются — иначе «один остров»
+   невозможно проверить.
 """
 
 from __future__ import annotations
@@ -50,15 +49,36 @@ TEMPLATE_PLACE = {
 ISLAND_FORMS = {"T-001", "T-004"}     # 湖蕩聚砂格: суть в островах, а не в воде
 
 
-def read_water(path: Path) -> tuple[np.ndarray, float, tuple[float, float, float, float, float, float]]:
-    """Маска воды из GeoTIFF и её геометрия: размер ячейки в метрах и аффинное преобразование."""
+def read_water(path: Path):
+    """Маска воды из GeoTIFF и её геометрия: ячейка в метрах, преобразование и СК растра."""
     import rasterio
 
     with rasterio.open(path) as ds:
         arr = ds.read(1)
         transform = tuple(ds.transform)[:6]
+        crs = ds.crs
     limit = 127 if arr.max() > 1 else 0
-    return arr > limit, abs(transform[0]), transform
+    return arr > limit, abs(transform[0]), transform, crs
+
+
+def lonlat_to_pixel(transform, crs, lon: float, lat: float) -> tuple[float, float]:
+    """Градусы → столбец и строка растра.
+
+    Здесь легко ошибиться и получить «окно у края»: c/f в аффинном преобразовании — это
+    координаты в СК растра (метры UTM), а не градусы. Поэтому координата сначала переводится
+    в СК растра, и только потом раскладывается по преобразованию.
+    """
+    import rasterio.warp
+    from rasterio.crs import CRS
+
+    xs, ys = rasterio.warp.transform(CRS.from_epsg(4326), crs, [lon], [lat])
+    a, b, c, d, e, f = transform
+    det = a * e - b * d
+    dx = xs[0] - c
+    dy = ys[0] - f
+    col = (e * dx - b * dy) / det
+    row = (-d * dx + a * dy) / det
+    return col, row
 
 
 def _resize(mask: np.ndarray, size: int) -> np.ndarray:
@@ -69,61 +89,81 @@ def _resize(mask: np.ndarray, size: int) -> np.ndarray:
     return np.asarray(img) > 127
 
 
-def crop_window(water: np.ndarray, pixel_m: float, km: float, size: int,
-                top_left: tuple[int, int] | None = None,
-                centre: tuple[float, float] | None = None,
-                rng: np.random.Generator | None = None) -> np.ndarray | None:
-    """Окно `km` × `km` из большой маски: либо по центру, либо случайное, либо по координатам."""
+def crop_at(water: np.ndarray, pixel_m: float, km: float, size: int,
+            y0: int, x0: int) -> np.ndarray | None:
+    side = int(round(km * 1000.0 / pixel_m))
+    if y0 < 0 or x0 < 0 or y0 + side > water.shape[0] or x0 + side > water.shape[1]:
+        return None
+    return _resize(water[y0:y0 + side, x0:x0 + side], size)
+
+
+def window_around(water: np.ndarray, pixel_m: float, km: float, size: int,
+                  centre: tuple[float, float]) -> np.ndarray | None:
     side = int(round(km * 1000.0 / pixel_m))
     h, w = water.shape
     if side >= min(h, w):
         return None
-    if centre is not None:
-        cy, cx = int(centre[1]), int(centre[0])
-        y0 = min(max(cy - side // 2, 0), h - side)
-        x0 = min(max(cx - side // 2, 0), w - side)
-    elif top_left is not None:
-        y0 = min(max(top_left[0], 0), h - side)
-        x0 = min(max(top_left[1], 0), w - side)
-    else:
-        rng = rng or np.random.default_rng(0)
-        y0 = int(rng.integers(0, h - side + 1))
-        x0 = int(rng.integers(0, w - side + 1))
-    return _resize(water[y0:y0 + side, x0:x0 + side], size)
+    cy, cx = int(centre[1]), int(centre[0])
+    y0 = min(max(cy - side // 2, 0), h - side)
+    x0 = min(max(cx - side // 2, 0), w - side)
+    return crop_at(water, pixel_m, km, size, y0, x0)
 
 
-def _reach_from_border(water: np.ndarray) -> np.ndarray:
-    """Суша, связанная с рамкой окна: всё остальное — острова внутри воды."""
-    land = ~water
-    reach = np.zeros_like(land)
-    reach[0, :] = land[0, :]
-    reach[-1, :] = land[-1, :]
-    reach[:, 0] = land[:, 0]
-    reach[:, -1] = land[:, -1]
+def background_tiles(water: np.ndarray, pixel_m: float, km: float, size: int,
+                     exclude: list[tuple[tuple[float, float], float]],
+                     rng: np.random.Generator, limit: int) -> list[np.ndarray]:
+    """Неперекрывающиеся окна-плитки, кроме тех, что задевают районы примеров."""
+    side = int(round(km * 1000.0 / pixel_m))
+    h, w = water.shape
+    if side >= min(h, w):
+        return []
+    spots = [(y, x) for y in range(0, h - side + 1, side) for x in range(0, w - side + 1, side)]
+    rng.shuffle(spots)
+    out: list[np.ndarray] = []
+    for y, x in spots:
+        if len(out) >= limit:
+            break
+        cy, cx = y + side / 2.0, x + side / 2.0
+        if any(math.hypot(cx - ex, cy - ey) * pixel_m / 1000.0 < radius
+               for (ex, ey), radius in exclude):
+            continue
+        window = crop_at(water, pixel_m, km, size, y, x)
+        if window is None or window.mean() < 0.02:
+            continue                      # сухое окно ничего не проверяет
+        out.append(window)
+    return out
+
+
+def _flood(mask: np.ndarray, seeds: np.ndarray) -> np.ndarray:
+    reach = seeds & mask
     while True:
         grow = np.zeros_like(reach)
         grow[1:, :] |= reach[:-1, :]
         grow[:-1, :] |= reach[1:, :]
         grow[:, 1:] |= reach[:, :-1]
         grow[:, :-1] |= reach[:, 1:]
-        grow &= land
-        grow |= reach
+        grow = (grow & mask) | reach
         if np.array_equal(grow, reach):
             return reach
         reach = grow
 
 
-def site_islands(water: np.ndarray, min_px: int = 6) -> np.ndarray:
-    """Острова участка: суша, не связанная с рамкой, и не мельче `min_px` ячеек."""
+def site_islands(water: np.ndarray, min_px: int = 4) -> np.ndarray:
+    """Острова: суша, не связанная с рамкой окна, площадью не меньше `min_px` ячеек."""
     land = ~water
-    inside = land & ~_reach_from_border(water)
-    # мелочь — шум растеризации, а не остров
+    border = np.zeros_like(land)
+    border[0, :] = border[-1, :] = True
+    border[:, 0] = border[:, -1] = True
+    inside = land & ~_flood(land, border)
     if not inside.any():
         return inside
-    out = np.zeros_like(inside)
-    seen = np.zeros_like(inside)
-    ys, xs = np.nonzero(inside)
-    for y, x in zip(ys, xs):
+    return _drop_small(inside, min_px)
+
+
+def _drop_small(mask: np.ndarray, min_px: int) -> np.ndarray:
+    out = np.zeros_like(mask)
+    seen = np.zeros_like(mask)
+    for y, x in zip(*np.nonzero(mask)):
         if seen[y, x]:
             continue
         stack = [(int(y), int(x))]
@@ -134,8 +174,8 @@ def site_islands(water: np.ndarray, min_px: int = 6) -> np.ndarray:
             blob.append((cy, cx))
             for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 ny, nx = cy + dy, cx + dx
-                if 0 <= ny < inside.shape[0] and 0 <= nx < inside.shape[1] \
-                        and inside[ny, nx] and not seen[ny, nx]:
+                if 0 <= ny < mask.shape[0] and 0 <= nx < mask.shape[1] \
+                        and mask[ny, nx] and not seen[ny, nx]:
                     seen[ny, nx] = True
                     stack.append((ny, nx))
         if len(blob) >= min_px:
@@ -144,181 +184,211 @@ def site_islands(water: np.ndarray, min_px: int = 6) -> np.ndarray:
     return out
 
 
+def island_stats(mask: np.ndarray, km_per_px: float, min_px: int = 4) -> list[dict]:
+    """Площади островов: без этого «один остров» нельзя ни проверить, ни объяснить."""
+    seen = np.zeros_like(mask)
+    out = []
+    for y, x in zip(*np.nonzero(mask)):
+        if seen[y, x]:
+            continue
+        stack = [(int(y), int(x))]
+        seen[y, x] = True
+        size = 0
+        while stack:
+            cy, cx = stack.pop()
+            size += 1
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                ny, nx = cy + dy, cx + dx
+                if 0 <= ny < mask.shape[0] and 0 <= nx < mask.shape[1] \
+                        and mask[ny, nx] and not seen[ny, nx]:
+                    seen[ny, nx] = True
+                    stack.append((ny, nx))
+        area = size * (km_per_px ** 2)
+        out.append({"px": size, "km2": round(area, 3)})
+    return sorted(out, key=lambda item: -item["km2"])
+
+
 def template_islands(template: catalog.Template, size: int) -> np.ndarray:
     return _resize(graph_island_mask(template.graph, SIZE), size)
 
 
-def form_scale_km(template: catalog.Template) -> float:
-    lo, hi = template.scale_km
-    return math.sqrt(lo * hi)          # геометрическая середина: и 3–12, и 10–30 дают одно число
+def window_km_for(template: catalog.Template, factor: float) -> float:
+    return round(max(template.scale_km) * factor, 1)
 
 
 def distort(mask: np.ndarray, angle: float, scale: float, shift: tuple[float, float],
             noise: float, rng: np.random.Generator) -> np.ndarray:
-    """Положительный контроль: из маски шаблона делаем «участок» с известным подобием."""
     rot = overlay._rotate_zoom(mask, angle, scale)
     shifted = overlay._shift_mask(rot, shift[0], shift[1])
     flip = rng.random(shifted.shape) < noise
     return shifted ^ flip
 
 
-def percentile(values: list[float], value: float) -> float:
+def worse_share(values: list[float], value: float, *, lower_is_better: bool) -> float:
+    """Доля фона, которая ХУЖЕ нашего значения (для chamfer — с большим расстоянием)."""
     if not values:
         return float("nan")
     arr = np.asarray(values, dtype=float)
-    return 100.0 * float((arr < value).mean())
+    return 100.0 * float((arr > value).mean() if lower_is_better else (arr < value).mean())
+
+
+def save_island_image(path: Path, window: np.ndarray, islands: np.ndarray,
+                      title: str) -> None:
+    """Картинка маски. Подпись — только латиницей: у шрифта PIL нет кириллицы (получаются «тофу»)."""
+    from PIL import Image, ImageDraw
+
+    rgb = np.zeros((*window.shape, 3), dtype="uint8")
+    rgb[:] = (244, 239, 226)                    # суша
+    rgb[window] = (18, 48, 79)                  # вода
+    rgb[islands] = (176, 58, 46)                # острова
+    img = Image.fromarray(rgb, mode="RGB")
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([0, 0, img.width - 1, 26], fill=(255, 255, 255))
+    draw.text((6, 7), title, fill=(20, 20, 20))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(path)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default="docs/evaluation.md")
-    ap.add_argument("--json", default=None, help="сырые числа прогона (для повторной сверки)")
-    ap.add_argument("--window-km", type=float, default=12.0)
-    ap.add_argument("--n-background", type=int, default=140)
-    ap.add_argument("--bg-per-place", type=int, default=0,
-                    help="окон с каждого места; 0 — делить n-background поровну")
-    ap.add_argument("--size", type=int, default=160)
-    ap.add_argument("--target-size", type=int, default=192)
-    ap.add_argument("--seed", type=int, default=20261129)
+    ap.add_argument("--json", default="docs/evaluation.json")
+    ap.add_argument("--example", action="append", required=True,
+                    metavar="ИМЯ:ПУТЬ:lat,lon", help="маски, на которых проверяются примеры")
     ap.add_argument("--place", action="append", required=True,
-                    metavar="ИМЯ:ПУТЬ:lat,lon")
+                    metavar="ИМЯ:ПУТЬ:lat,lon", help="фон: реки и побережья по миру")
+    ap.add_argument("--window-factor", type=float, default=1.4)
+    ap.add_argument("--exclude-km", type=float, default=20.0)
+    ap.add_argument("--n-background", type=int, default=60)
+    ap.add_argument("--size", type=int, default=320)
+    ap.add_argument("--seed", type=int, default=20261130)
     ap.add_argument("--templates", default="T-001,T-002,T-003,T-004,T-005")
+    ap.add_argument("--island-image", default="docs/islands-new-york.png")
     args = ap.parse_args()
 
-    places = {}
-    for raw in args.place:
-        name, path, coords = raw.split(":")
+    def load(spec: str) -> tuple[str, dict]:
+        name, path, coords = spec.split(":")
         lat, lon = (float(v) for v in coords.split(","))
-        water, pixel_m, transform = read_water(Path(path))
-        # координаты участка → пиксель растра
-        a, b, c, d, e, f = transform
-        px = (lon - c) / a
-        py = (lat - f) / e
-        places[name] = {"water": water, "pixel_m": pixel_m, "px": (px, py),
-                        "path": path, "lat": lat, "lon": lon}
+        water, pixel_m, transform, crs = read_water(Path(path))
+        return name, {"water": water, "pixel_m": pixel_m,
+                      "px": lonlat_to_pixel(transform, crs, lon, lat),
+                      "lat": lat, "lon": lon}
 
+    examples = dict(load(spec) for spec in args.example)
+    places = dict(load(spec) for spec in args.place)
     rng = np.random.default_rng(args.seed)
     templates = [catalog.load(name.strip()) for name in args.templates.split(",")]
 
-    rows = []
-    island_rows = []
-    control_rows = []
+    rows, island_rows, control_rows, island_notes = [], [], [], []
     for template in templates:
-        place_name = TEMPLATE_PLACE.get(template.name)
-        place = places.get(place_name)
-        if place is None:
-            print(f"{template.name}: нет участка {place_name} в --place, пропуск")
+        name = TEMPLATE_PLACE.get(template.name)
+        example = examples.get(name)
+        if example is None:
+            print(f"{template.name}: нет маски примера {name} в --example, пропуск")
             continue
-        water_t = overlay.load_mask(template.mask_path, args.target_size)
-        scale = form_scale_km(template) / args.window_km
+        window_km = window_km_for(template, args.window_factor)
+        scale = round(math.sqrt(template.scale_km[0] * template.scale_km[1]) / window_km, 3)
 
-        target = crop_window(place["water"], place["pixel_m"], args.window_km,
-                             args.target_size, centre=place["px"])
-        found = overlay.fit(water_t, target, xue=template.xue, scales=(round(scale, 3),),
-                            refine=True)
+        water_t = overlay.load_mask(template.mask_path, args.size)
+        target = window_around(example["water"], example["pixel_m"], window_km, args.size,
+                               example["px"])
+        found = overlay.fit(water_t, target, xue=template.xue, scales=(scale,), refine=True)
 
-        # фон: те же места, случайные окна того же размера
-        per_place = args.bg_per_place or max(1, args.n_background // max(1, len(places)))
-        water_small = overlay.load_mask(template.mask_path, args.size)
+        exclude = [((example["px"][0], example["px"][1]), args.exclude_km)]
+        per_place = max(1, args.n_background // max(1, len(places)))
         bg_iou: list[float] = []
         bg_chamfer: list[float] = []
-        for name, item in places.items():
-            for _ in range(per_place):
-                window = crop_window(item["water"], item["pixel_m"], args.window_km,
-                                     args.size, rng=rng)
-                if window is None or window.mean() < 0.02:
-                    continue          # окно без воды ничего не проверяет
-                bg = overlay.fit(water_small, window, xue=template.xue,
-                                 scales=(round(scale, 3),), refine=False)
+        for _, item in places.items():
+            for window in background_tiles(item["water"], item["pixel_m"], window_km,
+                                           args.size, exclude, rng, per_place):
+                bg = overlay.fit(water_t, window, xue=template.xue, scales=(scale,),
+                                 refine=False)
                 bg_iou.append(bg.iou)
                 bg_chamfer.append(bg.chamfer_px)
 
         rows.append({
-            "template": template.name,
-            "place": place_name,
-            "window_km": args.window_km,
-            "form_km": round(form_scale_km(template), 1),
-            "scale": round(scale, 3),
-            "iou": round(found.iou, 3),
-            "chamfer": round(found.chamfer_px, 1),
-            "rotate": found.rotate_deg,
-            "bg_n": len(bg_iou),
-            "bg_median": round(float(np.median(bg_iou)), 3) if bg_iou else float("nan"),
-            "bg_p95": round(float(np.percentile(bg_iou, 95)), 3) if bg_iou else float("nan"),
+            "template": template.name, "place": name, "window_km": window_km,
+            "scale": scale, "iou": round(found.iou, 3), "chamfer": round(found.chamfer_px, 1),
+            "rotate": found.rotate_deg, "bg_n": len(bg_iou),
+            "centre_px": [round(example["px"][0], 1), round(example["px"][1], 1)],
+            "bg_iou_median": round(float(np.median(bg_iou)), 3) if bg_iou else float("nan"),
+            "bg_iou_p95": round(float(np.percentile(bg_iou, 95)), 3) if bg_iou else float("nan"),
+            "chamfer_km": round(found.chamfer_px * window_km / args.size, 2),
+            "pct_iou": round(worse_share(bg_iou, found.iou, lower_is_better=False), 1),
             "bg_chamfer_median": round(float(np.median(bg_chamfer)), 1) if bg_chamfer else float("nan"),
-            "bg_chamfer_p95": round(float(np.percentile(bg_chamfer, 95)), 1) if bg_chamfer else float("nan"),
-            "pct": round(percentile(bg_iou, found.iou), 1),
-            # chamfer меньше — лучше, поэтому перцентиль считается «с другого конца»
-            "pct_chamfer": round(100.0 - percentile(bg_chamfer, found.chamfer_px), 1),
+            "pct_chamfer": round(worse_share(bg_chamfer, found.chamfer_px, lower_is_better=True), 1),
         })
 
         if template.name in ISLAND_FORMS:
-            isl_t = template_islands(template, args.target_size)
+            isl_t = template_islands(template, args.size)
             isl_s = site_islands(target)
+            km_per_px = window_km / args.size
+            stats = island_stats(isl_s, km_per_px)
+            bg_isl: list[float] = []
+            for _, item in places.items():
+                for window in background_tiles(item["water"], item["pixel_m"], window_km,
+                                               args.size, exclude, rng, max(1, per_place // 3)):
+                    isl_w = site_islands(window)
+                    if not isl_w.any():
+                        continue
+                    bg_fit = overlay.fit(isl_t, isl_w, xue=template.xue, scales=(scale,),
+                                         refine=False)
+                    bg_isl.append(bg_fit.iou)
+            iou_isl = 0.0
             if isl_t.any() and isl_s.any():
-                isl_fit = overlay.fit(isl_t, isl_s, xue=template.xue,
-                                      scales=(round(scale, 3),), refine=True)
-                bg_isl = []
-                for name, item in places.items():
-                    for _ in range(max(1, per_place // 2)):
-                        window = crop_window(item["water"], item["pixel_m"], args.window_km,
-                                             args.size, rng=rng)
-                        if window is None or window.mean() < 0.02:
-                            continue
-                        isl_w = site_islands(window)
-                        if not isl_w.any():
-                            continue
-                        bg = overlay.fit(_resize(isl_t, args.size), isl_w, xue=template.xue,
-                                         scales=(round(scale, 3),), refine=False)
-                        bg_isl.append(bg.iou)
-                island_rows.append({
-                    "template": template.name,
-                    "place": place_name,
-                    "iou": round(isl_fit.iou, 3),
-                    "bg_median": round(float(np.median(bg_isl)), 3) if bg_isl else float("nan"),
-                    "bg_n": len(bg_isl),
-                    "pct": round(percentile(bg_isl, isl_fit.iou), 1),
-                    "islands_template": int(_count_blobs(isl_t)),
-                    "islands_site": int(_count_blobs(isl_s)),
+                iou_isl = overlay.fit(isl_t, isl_s, xue=template.xue, scales=(scale,),
+                                      refine=True).iou
+            island_rows.append({
+                "template": template.name, "place": name, "iou": round(iou_isl, 3),
+                "bg_median": round(float(np.median(bg_isl)), 3) if bg_isl else float("nan"),
+                "bg_n": len(bg_isl),
+                "pct": round(worse_share(bg_isl, iou_isl, lower_is_better=False), 1),
+                "islands_template": int(_count(isl_t)), "islands_site": int(len(stats)),
+                "areas_site": [item["km2"] for item in stats[:6]],
+            })
+            if template.name == "T-001" and Path(args.island_image):
+                save_island_image(Path(args.island_image), target, isl_s,
+                                  f"{template.name} New York: water=blue land=beige "
+                                  f"islands=red | window {window_km:g} km | {len(stats)} islands")
+                island_notes.append({
+                    "place": name, "window_km": window_km, "grid": args.size,
+                    "km_per_px": round(km_per_px, 3), "count": len(stats),
+                    "areas": [item["km2"] for item in stats[:8]],
+                    "image": str(args.island_image),
                 })
 
-        # положительный контроль: шаблон, спрятанный в «участок»
         angle, k = 25.0, 0.9
         for noise in (0.0, 0.02):
             fake = distort(water_t, angle, k, (9.0, -6.0), noise,
                            np.random.default_rng(args.seed))
             got = overlay.fit(water_t, fake, xue=template.xue, scales=(k,), refine=True)
             err = min(abs(got.rotate_deg - angle), 360 - abs(got.rotate_deg - angle))
-            control_rows.append({
-                "template": template.name,
-                "noise": noise,
-                "angle_true": angle,
-                "angle_found": got.rotate_deg,
-                "angle_err": round(err, 1),
-                "iou": round(got.iou, 3),
-            })
-        print(f"{template.name}: IoU {found.iou:.3f}, фон медиана {rows[-1]['bg_median']}, "
-              f"перцентиль {rows[-1]['pct']}")
+            control_rows.append({"template": template.name, "noise": noise,
+                                 "angle_true": angle, "angle_found": got.rotate_deg,
+                                 "angle_err": round(err, 1), "iou": round(got.iou, 3)})
+        print(f"{template.name}: окно {window_km} км, IoU {found.iou:.3f} "
+              f"(перцентиль {rows[-1]['pct_iou']}), chamfer {found.chamfer_px:.1f} "
+              f"(перцентиль {rows[-1]['pct_chamfer']}), фон n={len(bg_iou)}")
 
-    write_report(Path(args.out), rows, island_rows, control_rows, args)
+    write_report(Path(args.out), rows, island_rows, control_rows, island_notes, args)
     if args.json:
         Path(args.json).write_text(json.dumps(
-            {"params": {"window_km": args.window_km, "size": args.size,
-                        "target_size": args.target_size, "seed": args.seed,
-                        "n_background": args.n_background},
-             "water": rows, "islands": island_rows, "control": control_rows},
-            ensure_ascii=False, indent=1), encoding="utf-8")
+            {"params": {"window_factor": args.window_factor, "size": args.size,
+                        "n_background": args.n_background, "exclude_km": args.exclude_km,
+                        "seed": args.seed},
+             "water": rows, "islands": island_rows, "control": control_rows,
+             "island_notes": island_notes}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"отчёт: {args.out}")
     return 0
 
 
-def _count_blobs(mask: np.ndarray) -> int:
+def _count(mask: np.ndarray) -> int:
     seen = np.zeros_like(mask)
-    count = 0
+    n = 0
     for y, x in zip(*np.nonzero(mask)):
         if seen[y, x]:
             continue
-        count += 1
+        n += 1
         stack = [(int(y), int(x))]
         seen[y, x] = True
         while stack:
@@ -329,78 +399,84 @@ def _count_blobs(mask: np.ndarray) -> int:
                         and mask[ny, nx] and not seen[ny, nx]:
                     seen[ny, nx] = True
                     stack.append((ny, nx))
-    return count
+    return n
 
 
-def write_report(path: Path, rows: list[dict], island_rows: list[dict],
-                 control_rows: list[dict], args) -> None:
+def write_report(path: Path, rows, island_rows, control_rows, island_notes, args) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
         "# Протокол оценки шаблонов",
         "",
-        "Что можно и чего нельзя читать из этих чисел — в конце файла.",
+        "Числа — справка рядом с рисунком; выбор формы остаётся за специалистом.",
         "",
         "## Условия",
         "",
-        f"- окно участка: **{args.window_km:g} км** (по масштабу форм, а не 25–50 км);",
+        f"- окно участка: **из `rules.scale_km` шаблона × {args.window_factor:g}** "
+        "(у каждой формы своё, см. таблицу);",
         f"- масштаб шаблона в окне: `sqrt(scale_km) / окно`;",
-        f"- фон: до {args.n_background} случайных окон того же размера из тех же масок,",
-        "  поиск без уточнения (`refine=False`), по каждому шаблону — своё распределение;",
-        f"- разрешение расчёта: фон {args.size}², участок {args.target_size}²;",
-        f"- повторов и подгонки нет: масштаб берётся из `rules.scale_km`, поворот ищется в сетке 30°.",
+        f"- фон: до {args.n_background} **неперекрывающихся** окон того же размера из {len(args.place)} "
+        f"речных и прибрежных масок по миру; окна ближе {args.exclude_km:g} км к примеру исключены;",
+        f"- сетка расчёта: {args.size}² (пиксель 30–60 м в зависимости от окна);",
+        "- повторов и подгонки нет: масштаб берётся из `rules.scale_km`, поворот ищется по сетке 30°.",
         "",
         "## Вода: место в фоне",
         "",
-        "| Шаблон | Участок | Форма, км | Масштаб | IoU | Фон: медиана IoU | Фон: 95 % IoU | "
-        "Перцентиль IoU | chamfer, px | Фон: медиана chamfer | Перцентиль chamfer |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Шаблон | Участок | Окно, км | Масштаб | IoU | Фон: медиана | Фон: 95 % | "
+        "**Перцентиль IoU** | chamfer, px | chamfer, км | Фон: медиана | **Перцентиль chamfer** |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
-        lines.append(f"| {r['template']} | {r['place']} | {r['form_km']} | {r['scale']} | "
-                     f"**{r['iou']}** | {r['bg_median']} | {r['bg_p95']} | "
-                     f"**{r['pct']} %** (n={r['bg_n']}) | {r['chamfer']} | "
-                     f"{r['bg_chamfer_median']} | **{r['pct_chamfer']} %** |")
+        lines.append(f"| {r['template']} | {r['place']} | {r['window_km']:g} | {r['scale']} | "
+                     f"**{r['iou']}** | {r['bg_iou_median']} | {r['bg_iou_p95']} | "
+                     f"**{r['pct_iou']} %** (n={r['bg_n']}) | {r['chamfer']} | "
+                     f"{r['chamfer_km']} | {r['bg_chamfer_median']} | **{r['pct_chamfer']} %** |")
 
     if island_rows:
-        lines += [
-            "",
-            "## Острова (湖蕩聚砂格: суша внутри воды)",
-            "",
-            "| Шаблон | Участок | IoU островов | Фон: медиана | Перцентиль | Островов в шаблоне | Островов на участке |",
-            "|---|---|---|---|---|---|---|",
-        ]
+        lines += ["", "## Острова (湖蕩聚砂格: суша внутри воды)", "",
+                  "| Шаблон | Участок | IoU островов | Фон: медиана | Перцентиль | "
+                  "Островов в шаблоне | Островов на участке | Площади на участке, км² |",
+                  "|---|---|---|---|---|---|---|---|"]
         for r in island_rows:
+            areas = ", ".join(f"{a:g}" for a in r["areas_site"]) or "—"
             lines.append(f"| {r['template']} | {r['place']} | **{r['iou']}** | {r['bg_median']} | "
                          f"{r['pct']} % (n={r['bg_n']}) | {r['islands_template']} | "
-                         f"{r['islands_site']} |")
+                         f"{r['islands_site']} | {areas} |")
+    if island_notes:
+        lines += ["", "## Маска островов: что видно глазами", ""]
+        for note in island_notes:
+            threshold = 4 * note["km_per_px"] ** 2
+            lines.append(f"- окно {note['window_km']:g} км, сетка {note['grid']}², "
+                         f"{note['km_per_px']:.3f} км/пиксель → порог острова "
+                         f"{threshold:.3f} км² (4 ячейки); найдено **{note['count']}**, "
+                         f"площади (км²) — {', '.join(f'{a:g}' for a in note['areas']) or '—'}; "
+                         f"картинка — `{note['image']}`.")
+        lines += ["",
+                  "Порог считается, а не назначается: остров меньше 4 ячеек отбрасывается как шум "
+                  "растеризации. Поэтому мелкие острова (Либерти ≈ 0,06 км², Эллис ≈ 0,1 км²) "
+                  "попадают в счёт только тогда, когда сетка окна мельче порога; на грубой сетке "
+                  "их отсутствие — свойство сетки, а не воды. Первый прогон давал «один остров» "
+                  "не из-за этого: окно тогда центрировалось по ошибке (метры UTM принимались за "
+                  "градусы) и прижималось к краю маски — см. раздел «Что было исправлено» ниже."]
 
     if control_rows:
-        lines += [
-            "",
-            "## Положительный контроль (проверяет поиск, а не форму)",
-            "",
-            "Из маски шаблона собран «участок»: поворот 25°, масштаб 0,9, сдвиг (9, −6) px и шум.",
-            "",
-            "| Шаблон | Шум | Поворот задан | Найден | Ошибка | IoU |",
-            "|---|---|---|---|---|---|",
-        ]
+        lines += ["", "## Положительный контроль (проверяет поиск, а не форму)", "",
+                  "Из маски шаблона собран «участок»: поворот 25°, масштаб 0,9, сдвиг (9, −6) px, шум.",
+                  "", "| Шаблон | Шум | Поворот задан | Найден | Ошибка | IoU |",
+                  "|---|---|---|---|---|---|"]
         for r in control_rows:
             lines.append(f"| {r['template']} | {r['noise']:.0%} | {r['angle_true']}° | "
                          f"{r['angle_found']:.0f}° | {r['angle_err']}° | **{r['iou']}** |")
 
-    lines += [
-        "",
-        "## Как это читать",
-        "",
-        "- Перцентиль — доля случайных окон, у которых IoU ниже, чем у проверяемого места.",
-        "  Перцентиль 50 % означает «как любая гавань»: число ничего не говорит о форме.",
-        "- Высокий перцентиль при низком IoU — тоже не победа: если и лучшие 5 % фона дают 0,05,",
-        "  то 0,08 — это «чуть лучше пустого места», а не совпадение.",
-        "- Сравнивать шаблоны между собой можно только внутри одной строки таблицы (одно место,",
-        "  одно окно, один масштаб) — иначе разница меряет окно, а не форму.",
-        "- Решение о том, какая форма ближе, остаётся за специалистом: протокол отвечает только",
-        "  на вопрос «отличимо ли это число от фона».",
-    ]
+    lines += ["", "## Как читать числа", "",
+              "- **Перцентиль = доля фона, который ХУЖЕ нашего значения.** Для IoU хуже — меньше; "
+              "для chamfer хуже — больше. Перцентиль 90 % значит «лучше 90 % фоновых окон».",
+              "- Обе меры обязательны: IoU чувствителен к площади, chamfer — к границам. Форма "
+              "может «залить» воду (IoU высокий) и не совпасть границами (chamfer низкий) — это "
+              "и есть «нет формы, есть площадь».",
+              "- Сравнивать шаблоны между собой можно только при одинаковом окне; при разных окнах "
+              "разница меряет окно.",
+              "- Решение о форме — за специалистом: протокол отвечает лишь на вопрос "
+              "«отличимо ли число от фона»."]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
