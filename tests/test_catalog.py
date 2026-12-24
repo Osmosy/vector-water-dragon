@@ -112,6 +112,16 @@ def test_verdicts_follow_the_tract():
     assert load("T-003").meta["xue_kind"] == "apparent"
 
 
+def test_island_forms_have_text_scale():
+    """Лист 21: 湖蕩聚砂 — форма в сотни метров (半里–里); scale_km — городской перенос."""
+    for name in ("T-001", "T-004"):
+        item = load(name)
+        assert item.scale_text_km == (0.3, 1.0), name
+        assert item.scale_text_km[1] < item.scale_km[0], name
+        assert item.graph["rules"]["scale_note"], name
+    assert load("T-002").scale_text_km is None
+
+
 def test_new_york_belongs_to_t004_only():
     """Нью-Йорк — T-004; у T-001 и T-005 примера нет; титул T-005 решён — 水母連珠格."""
     t4 = load("T-004").meta["examples_positive"][0]

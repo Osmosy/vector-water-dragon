@@ -12,10 +12,10 @@
 | Часть | Где | Состояние |
 |---|---|---|
 | Схема шаблона | `schema/graph.schema.json` | обязательные поля, виды узлов и рёбер, правила масштаба |
-| Шаблон T-001 湖蕩聚砂格 (SLJ-2-05) | `templates/T-001/` | без примера: Нью-Йорк снят (заключение 23.12.2026), вердикт 吉 (лист 21) |
+| Шаблон T-001 湖蕩聚砂格 (SLJ-2-05) | `templates/T-001/` | без примера: Нью-Йорк снят (заключение 23.12.2026), вердикт 吉 (лист 21); масштаб текста `scale_text_km` [0.3, 1.0] — сотни метров |
 | Шаблон T-002 曲水朝堂格 (SLJ-1-07) | `templates/T-002/` | Петербург; 穴 — Заячий остров (основной) и Стрелка (второй); вердикт 吉 |
 | Шаблон T-003 曲水斜飛格 (SLJ-2-03) | `templates/T-003/` | Астана, Ишим: 似穴 (apparent), вердикт 暫發 — временный расцвет |
-| Шаблон T-004 湖蕩聚砂格 (SLJ-2-07) | `templates/T-004/` | Нью-Йорк, 穴 подтверждена специалистом (Бэттери — Уолл-стрит), вердикт 吉 (лист 22) |
+| Шаблон T-004 湖蕩聚砂格 (SLJ-2-07) | `templates/T-004/` | Нью-Йорк, 穴 подтверждена специалистом (Бэттери — Уолл-стрит), вердикт 吉 (лист 22); `scale_text_km` [0.3, 1.0] |
 | Шаблон T-005 水母連珠格 (SLJ-X2-39) | `templates/T-005/` | самостоятельная форма, статус `future`, вердикт 大吉; без примера |
 | Общее у всех | — | `graph.json` (единственный источник), `meta.yaml`, `mask.png` 512², `drawing.svg` |
 
@@ -27,22 +27,22 @@ T-002 = SLJ-1-07, T-003 = SLJ-2-03. Номер — место в работе, �
 | Проверка шаблонов | `scripts/check_templates.py` | схема, лист первоисточника, побайтовая сверка маски и «穴 на суше» |
 | Признаки правил трактата | `scripts/rules.py` | угловой охват 朝抱 по маске, поиск 穴 внутри петли (`--find-xue`); признаки с течением — `null` с причиной |
 | Примеры наложения | `examples/` | `fit.json` + `overlay.svg` для Нью-Йорка и Петербурга |
-| Тесты | `tests/` | 20 проверок, офлайн |
+| Тесты | `tests/` | 21 проверка, офлайн |
 
 ## Как пользоваться
 
 ```bash
-python -m pytest -q                                   # 20 проверок, без сети
+python -m pytest -q                                   # 21 проверка, без сети
 python scripts/make_templates.py                      # пересобрать mask.png и drawing.svg из graph.json
 python scripts/check_templates.py                     # проверить граф, маску, «穴 на суше» и verdict
 python scripts/rules.py --mask <water_mask.tif> --at 59.950,30.317   # охват водой 朝抱 вокруг 穴
-python scripts/fit_example.py --template T-001 --mask <water_mask.tif> --at 40.706,-74.009 \
-    --out examples/T-001-new-york                      # наложить шаблон на реальную воду
+python scripts/fit_example.py --template T-004 --mask <water_mask.tif> --at 40.706,-74.009 \
+    --out examples/T-004-new-york                      # наложить шаблон на реальную воду
 python scripts/evaluate.py --out docs/evaluation.md \\
     --place new-york:<water_mask.tif>:40.706,-74.009                 # протокол оценки, см. docs/evaluation.md
-python scripts/fit_example.py --template T-001 \
+python scripts/fit_example.py --template T-004 \
     --mask path/to/water_mask.tif --at "40.706,-74.009" \
-    --xue-expected "40.706,-74.009" --out examples/T-001-new-york
+    --xue-expected "40.706,-74.009" --out examples/T-004-new-york
 ```
 
 Маска воды (`water_mask.tif`, 0/1, 30 м) приходит из `vector-geo-site`:
@@ -82,6 +82,10 @@ geosite silhouette "<широта>, <долгота>" --radius 25 --out DIR
   стороны света не требуются (`orientation.cardinal_required: false`).
 - Километры, а не пиксели: `rules.scale_km` у каждого шаблона, масштаб наложения считается как
   «км шаблона / км окна», а не подбирается на глаз.
+- У 湖蕩聚砂 (T-001, T-004) два масштаба: `rules.scale_text_km` [0.3, 1.0] — масштаб текста
+  (лист 21: пески в 半里–里 друг от друга, форма в сотни метров) и `scale_km` — городской
+  перенос (приём OneTree). При поиске по миру окно проверяется в обоих масштабах
+  (`window_km_small_for`, окно 1,4 км при factor 1,4).
 - Различать «не смотрели» и «измерили отрицательно»: отсутствие данных — `null` с причиной,
   а не ноль.
 
