@@ -233,15 +233,19 @@ def pixel_m_for(window_km: float, size: int) -> float:
     return round(window_km * 1000.0 / size, 2)
 
 
-def scale_is_measured(window_km: float, size: int, mask_pixel_m: float) -> bool:
-    """Мерит ли сетка форму в этом окне: она не должна быть заметно мельче исходной маски.
+MIN_NATIVE_PX = 100     # меньше этого окно не меряет форму: она займёт по несколько пикселей
 
-    Окно 1,4 км при сетке 320² — пиксель 4,4 м, а маска воды 30 м (окно 1,4 км = 47×47
-    нативных пикселей): увеличение деталей не добавляет, только сглаживает — IoU такого окна
-    ничего не измеряет. Допуск 20 %: сетка 4,4 м при воде 5 м ещё мерит. Для масштаба текста
-    нужна вода точнее маски, напр. OSM water polygons.
+
+def scale_is_measured(window_km: float, size: int, mask_pixel_m: float) -> bool:
+    """Мерит ли сетка форму в этом окне.
+
+    Два условия: (1) сетка не мельче 0,8× исходной маски — иначе увеличение деталей не
+    добавляет, только сглаживает; (2) в окне не меньше 100 нативных пикселей по стороне —
+    на маске 30 м окно 1,4 км это 47×47, пески в сотни метров занимают по несколько
+    пикселей, это не мерка; на маске 10 м (OSM water, `--cell 10`) — 140×140, мерка.
     """
-    return pixel_m_for(window_km, size) >= 0.8 * mask_pixel_m
+    native_px = window_km * 1000.0 / mask_pixel_m
+    return pixel_m_for(window_km, size) >= 0.8 * mask_pixel_m and native_px >= MIN_NATIVE_PX
 
 
 def distort(mask: np.ndarray, angle: float, scale: float, shift: tuple[float, float],
@@ -355,23 +359,27 @@ def main() -> int:
             small_scale = round(math.sqrt(span[0] * span[1]) / small_km, 3)
             mask_px = float(example["pixel_m"])
             native_px = int(round(small_km * 1000.0 / mask_px))
-            small = {"window_km": small_km, "scale": small_scale,
-                     "grid_px_m": pixel_m_for(small_km, args.size),
+            # сетка малого окна не крупнее нативной: на маске 10 м окно 1,4 км = 140×140
+            grid = max(MIN_NATIVE_PX, min(args.size, native_px))
+            small = {"window_km": small_km, "scale": small_scale, "grid": grid,
+                     "grid_px_m": pixel_m_for(small_km, grid),
                      "mask_px_m": round(mask_px, 2), "native_px": native_px,
                      "measured": False}
-            if scale_is_measured(small_km, args.size, mask_px):
+            if scale_is_measured(small_km, grid, mask_px):
                 small_target = window_around(example["water"], mask_px, small_km,
-                                             args.size, example["px"])
+                                             grid, example["px"])
                 if small_target is not None:
-                    small_fit = overlay.fit(water_t, small_target, xue=template.xue,
+                    small_water_t = overlay.load_mask(template.mask_path, grid)
+                    small_fit = overlay.fit(small_water_t, small_target, xue=template.xue,
                                             scales=(small_scale,), refine=True)
                     small.update(measured=True, iou=round(small_fit.iou, 3),
                                  chamfer=round(small_fit.chamfer_px, 1))
             if not small["measured"]:
                 small["reason"] = (
                     f"маска {mask_px:g} м: окно {small_km:g} км = {native_px}×{native_px} нативных "
-                    f"пикселей, сетка {args.size}² даёт {small['grid_px_m']:g} м/пиксель — "
-                    f"апсемплинг; нужна вода точнее {mask_px:g} м, напр. OSM water polygons")
+                    f"пикселей (сетка {grid}², {small['grid_px_m']:g} м/пиксель) — меньше "
+                    f"{MIN_NATIVE_PX} нативных пикселей или сетка мельче маски; нужна вода "
+                    f"точнее {mask_px:g} м, напр. OSM water polygons (--cell 10)")
             rows[-1]["small_window"] = small
 
         if template.name in ISLAND_FORMS:
@@ -503,8 +511,9 @@ def write_report(path: Path, rows, island_rows, control_rows, island_notes, args
         lines += ["", "## Текстовый масштаб (сотни метров, `rules.scale_text_km`)", "",
                   "Окно из `scale_text_km` × factor: у 湖蕩聚砂 пески стоят в 半里–里 (≈0,3–0,6 км) "
                   "друг от друга, форма — в сотни метров; `scale_km` — городской перенос (OneTree).",
-                  "", "| Шаблон | Участок | Окно, км | Пиксель сетки, м | Маска, м | Нативных px | "
-                  "Масштаб | IoU | chamfer, px |", "|---|---|---|---|---|---|---|---|---|"]
+                  "", "| Шаблон | Участок | Окно, км | Сетка | Пиксель сетки, м | Маска, м | "
+                  "Нативных px | Масштаб | IoU | chamfer, px |",
+                  "|---|---|---|---|---|---|---|---|---|---|"]
         small_notes: list[str] = []
         for r in small_rows:
             s = r["small_window"]
@@ -514,8 +523,8 @@ def write_report(path: Path, rows, island_rows, control_rows, island_notes, args
                 tail = "не измерено | — |"
                 small_notes.append(f"- {r['template']} ({r['place']}): {s['reason']}.")
             lines.append(f"| {r['template']} | {r['place']} | {s['window_km']:g} | "
-                         f"{s['grid_px_m']:g} | {s['mask_px_m']:g} | {s['native_px']}×{s['native_px']} | "
-                         f"{s['scale']} | {tail}")
+                         f"{s.get('grid', '—')}² | {s['grid_px_m']:g} | {s['mask_px_m']:g} | "
+                         f"{s['native_px']}×{s['native_px']} | {s['scale']} | {tail}")
         if small_notes:
             lines += ["", *small_notes]
 
