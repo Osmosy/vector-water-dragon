@@ -14,7 +14,8 @@
    - `free` — свободный поиск (`anchor_xue=False`): шаблон сам ставит 穴; пишем, куда она
      попала (`xue_px`, `xue_lat`, `xue_lon`) и расстояние до ближайшего острова окна, км;
    - `anchored` — 穴 закреплена в центре окна (`anchor_xue=True`, точка участка = центр окна);
-     фон считается тем же способом.
+     фон — окна, центр которых случайный остров (`island_tiles`: сравнивается «остров участка
+     против случайного острова»), для воды и островов.
 4. Фон — окна той же величины из своей маски и `--background-mask` (соседние озёра); для
    островов — только окна, где острова есть; нужно не меньше 60 окон (см. `bg_n`).
 """
@@ -128,6 +129,18 @@ def probe(mask_path: Path, lat: float, lon: float, templates: list[str], *,
             pool += ev.background_tiles(bg_water, bg_px, window_km, grid, [], rng, pool_limit)
         pool = pool[:pool_limit]
         water_tiles = pool[:n_background]
+        # фон anchored: центр каждого окна — случайный остров (своя маска, потом озёра);
+        # у 湖蕩聚砂 穴 стоит на острове, случайный центр даёт вырожденный фон (медиана ~0)
+        anchored_tiles: list[np.ndarray] = ev.island_tiles(
+            water, pixel_m, window_km, grid, [(px, exclude_km)], rng, n_island_background)
+        for bg_water, bg_px, _, _ in bgs:
+            if len(anchored_tiles) >= n_island_background:
+                break
+            anchored_tiles += ev.island_tiles(
+                bg_water, bg_px, window_km, grid, [], rng,
+                n_island_background - len(anchored_tiles))
+        anchored_tiles = anchored_tiles[:n_island_background]
+        anchored_isl = [(tile, ev.site_islands(tile)) for tile in anchored_tiles]
         island_tiles: list[tuple[np.ndarray, np.ndarray]] = []
         for tile in pool:
             w_isl = ev.site_islands(tile)
@@ -144,11 +157,13 @@ def probe(mask_path: Path, lat: float, lon: float, templates: list[str], *,
             "islands_site": len(stats), "island_areas_km2": [s["km2"] for s in stats[:6]],
         }
         for mode, anchor in (("free", False), ("anchored", True)):
+            w_tiles = anchored_tiles if anchor else water_tiles
+            i_tiles = anchored_isl if anchor else island_tiles
             fit = overlay.fit(water_t, target, xue=tpl.xue, scales=(scale,), refine=True,
                               within=within_t, anchor_xue=anchor)
             bg_iou: list[float] = []
             bg_ch: list[float] = []
-            for tile in water_tiles:
+            for tile in w_tiles:
                 bg_fit = overlay.fit(water_t, tile, xue=tpl.xue, scales=(scale,),
                                      refine=False, within=within_t, anchor_xue=anchor)
                 bg_iou.append(bg_fit.iou)
@@ -170,7 +185,7 @@ def probe(mask_path: Path, lat: float, lon: float, templates: list[str], *,
                                    within=isl_within, anchor_xue=anchor).iou
                        if isl_t.any() and isl_s.any() else None)
             bg_isl: list[float] = []
-            for _tile, w_isl in island_tiles:
+            for _tile, w_isl in i_tiles:
                 bg_isl.append(overlay.fit(isl_t, w_isl, xue=tpl.xue, scales=(scale,),
                                           refine=False, within=isl_within,
                                           anchor_xue=anchor).iou)

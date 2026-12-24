@@ -59,3 +59,30 @@ def test_hull_mask_limits_evaluation_area():
     iou_hull, _ = overlay.metrics(tmpl, water_all, within=hull)
     assert iou_plain == pytest.approx(float(tmpl.mean()), abs=1e-3)
     assert iou_hull > 0.7
+
+
+def test_island_tiles_centre_on_island():
+    """Фон anchored: центр окна — остров, а не вода (иначе фон вырожден, медиана ~0)."""
+    water = np.ones((400, 400), dtype=bool)
+    water[190:210, 190:210] = False          # остров 20×20 в центре
+    centres = ev.island_centres(water, 10.0)
+    assert len(centres) == 1
+    assert centres[0] == pytest.approx((199.5, 199.5), abs=1.0)
+    rng = np.random.default_rng(1)
+    tiles = ev.island_tiles(water, 10.0, 1.4, 140, [], rng, 5)
+    assert len(tiles) == 1
+    assert ev.site_islands(tiles[0]).any()
+    # старый фон (случайный центр окна) в этом окне острова не даёт
+    corner = ev.window_around(water, 10.0, 1.4, 140, (370, 370))
+    assert corner is not None and not ev.site_islands(corner).any()
+
+
+def test_island_tiles_skip_edge_islands():
+    """Остров у края маски: центр есть, но окно вокруг него не помещается — пропуск."""
+    water = np.ones((300, 300), dtype=bool)
+    water[5:20, 5:20] = False
+    assert len(ev.island_centres(water, 10.0)) == 1
+    rng = np.random.default_rng(1)
+    assert ev.island_tiles(water, 10.0, 1.4, 140, [], rng, 5) == []
+    water[140:160, 140:160] = False          # второй остров в центре: окно помещается
+    assert len(ev.island_tiles(water, 10.0, 1.4, 140, [], rng, 5)) == 1
