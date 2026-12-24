@@ -1,0 +1,20 @@
+{
+ "radius_km": 5.0,
+ "cell_m": 10.0,
+ "crs": "+proj=aeqd +lat_0=30.246210 +lon_0=120.139000 +datum=WGS84 +units=m +no_defs",
+ "sources": [
+  "worldcover:N30E120",
+  "osm"
+ ],
+ "primary": "agree",
+ "rule": "agree_half",
+ "sources_agree": 0.956433,
+ "islands": 19,
+ "biggest_island_km2": 0.1895,
+ "channels": null,
+ "mouths": null,
+ "note": "каналы и устья считаются по OSM; без --osm-file они null, а не 0",
+ "date": "2026-12-24",
+ "lat": 30.24621,
+ "lon": 120.139
+}

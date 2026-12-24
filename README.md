@@ -27,15 +27,19 @@ T-002 = SLJ-1-07, T-003 = SLJ-2-03. Номер — место в работе, �
 | Проверка шаблонов | `scripts/check_templates.py` | схема, лист первоисточника, побайтовая сверка маски и «穴 на суше» |
 | Признаки правил трактата | `scripts/rules.py` | угловой охват 朝抱 по маске, поиск 穴 внутри петли (`--find-xue`); признаки с течением — `null` с причиной |
 | Примеры наложения | `examples/` | `fit.json` + `overlay.svg` для Нью-Йорка и Петербурга |
-| Тесты | `tests/` | 25 проверок, офлайн |
+| Маски протокола | `masks/` | `water_mask.tif` + `silhouette.json` для Нью-Йорка и Сиху (5 км, 10 м); команда, sha256 — `masks/README.md` |
+| Проба текстового масштаба | `scripts/text_scale_probe.py` | окно 1,4 км на маске 10 м: вода и острова, фон — окна той же маски |
+| Тесты | `tests/` | 27 проверок, офлайн |
 
 ## Как пользоваться
 
 ```bash
-python -m pytest -q                                   # 25 проверок, без сети
+python -m pytest -q                                   # 27 проверок, без сети
 python scripts/make_templates.py                      # пересобрать mask.png и drawing.svg из graph.json
 python scripts/check_templates.py                     # проверить граф, маску, «穴 на суше» и verdict
 python scripts/rules.py --mask <water_mask.tif> --at 59.950,30.317   # охват водой 朝抱 вокруг 穴
+python scripts/text_scale_probe.py --mask masks/xihu-r5-c10/water_mask.tif \
+    --at 30.24124,120.14048                            # проба текстового масштаба (окно 1,4 км)
 python scripts/fit_example.py --template T-004 --mask <water_mask.tif> --at 40.706,-74.009 \
     --out examples/T-004-new-york                      # наложить шаблон на реальную воду
 python scripts/evaluate.py --out docs/evaluation.md \\
@@ -45,10 +49,11 @@ python scripts/fit_example.py --template T-004 \
     --xue-expected "40.706,-74.009" --out examples/T-004-new-york
 ```
 
-Маска воды (`water_mask.tif`, 0/1, 30 м) приходит из `vector-geo-site`:
+Маска воды (`water_mask.tif`, 0/1) приходит из `vector-geo-site`; для текстового масштаба —
+10 м (шаг < 10 м: OSM основной, WorldCover проверкой):
 
 ```bash
-geosite silhouette "<широта>, <долгота>" --radius 25 --out DIR
+geosite silhouette "<широта>, <долгота>" --radius 5 --cell 10 --out DIR
 ```
 
 ## Два режима наложения
