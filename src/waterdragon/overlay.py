@@ -115,7 +115,68 @@ def _distance_to(mask: np.ndarray) -> np.ndarray:
     return dist.astype(np.float64)
 
 
-def metrics(template: np.ndarray, target: np.ndarray) -> tuple[float, float]:
+def _convex_hull(points: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Выпуклая оболочка точек (монотонная цепочка Эндрю)."""
+    pts = sorted(set(points))
+    if len(pts) <= 2:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower: list[tuple[int, int]] = []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    upper: list[tuple[int, int]] = []
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def hull_mask(mask: np.ndarray, pad: float = 0.07) -> np.ndarray:
+    """Выпуклая оболочка маски, расширенная на `pad` доли линейного размера.
+
+    За краем рисунка трактат ничего не говорит: это «неизвестно», а не суша. Поэтому IoU и
+    chamfer считаются только внутри оболочки шаблона (запас 5–10 %), а не по всему окну —
+    иначе открытое озеро (окно 92 % воды) упирает IoU в долю воды в окне, а не в форму.
+    """
+    from PIL import Image, ImageDraw
+
+    ys, xs = np.nonzero(mask)
+    if xs.size == 0:
+        return np.zeros(mask.shape, dtype=bool)
+    hull = _convex_hull(list(zip(xs.tolist(), ys.tolist())))
+    if len(hull) < 3:
+        return mask.copy()
+    cx = sum(p[0] for p in hull) / len(hull)
+    cy = sum(p[1] for p in hull) / len(hull)
+    k = 1.0 + pad
+    poly = [(cx + (x - cx) * k, cy + (y - cy) * k) for x, y in hull]
+    img = Image.new("L", (mask.shape[1], mask.shape[0]), 0)
+    ImageDraw.Draw(img).polygon(poly, fill=255)
+    return np.asarray(img) > 0
+
+
+def _iou(template: np.ndarray, target: np.ndarray,
+         within: np.ndarray | None = None) -> float:
+    if within is not None:
+        template = template & within
+        target = target & within
+    inter = np.logical_and(template, target).sum()
+    union = np.logical_or(template, target).sum()
+    return float(inter / union) if union else 0.0
+
+
+def metrics(template: np.ndarray, target: np.ndarray,
+            within: np.ndarray | None = None) -> tuple[float, float]:
+    """IoU и chamfer; `within` — область сравнения (оболочка шаблона), вне неё не смотрим."""
+    if within is not None:
+        template = template & within
+        target = target & within
     inter = np.logical_and(template, target).sum()
     union = np.logical_or(template, target).sum()
     iou = float(inter / union) if union else 0.0
@@ -140,8 +201,13 @@ def _erode(mask: np.ndarray) -> np.ndarray:
 
 def fit(template_mask: np.ndarray, site_mask: np.ndarray, *, xue: tuple[float, float],
         angle_step: float = 30.0, scales=(0.6, 0.8, 1.0, 1.2, 1.4), top: int = 3,
-        shift_limit: float = 0.35, anchor_xue: bool = False, refine: bool = True) -> Fit:
+        shift_limit: float = 0.35, anchor_xue: bool = False, refine: bool = True,
+        within: np.ndarray | None = None) -> Fit:
     """Найти лучшее подобие шаблона к маске участка и вернуть оценку с точкой 穴.
+
+    `within` — маска области сравнения в координатах шаблона (обычно `hull_mask(template)`):
+    поворачивается и сдвигается вместе с шаблоном; пиксели вне неё не входят ни в IoU, ни в
+    chamfer (и у фона тоже). `None` — сравнение по всему окну, как раньше.
 
     Два режима:
 
@@ -165,14 +231,18 @@ def fit(template_mask: np.ndarray, site_mask: np.ndarray, *, xue: tuple[float, f
         px, py = _transform_point(xue, probe, size)
         return size / 2.0 - px, size / 2.0 - py
 
-    def evaluate(angle: float, scale: float, dx: float, dy: float) -> tuple[float, float] | None:
+    def score(angle: float, scale: float, dx: float, dy: float) -> float | None:
+        """IoU без chamfer: поиск перебирает сотни вариантов, а расстояние до границы дорого."""
         if abs(dx) > limit or abs(dy) > limit:
             return None
         rot = _rotate_zoom(template_mask, angle, scale)
         if not rot.any():
             return None
         shifted = _shift_mask(rot, dx, dy)
-        return metrics(shifted, site_mask)
+        if within is None:
+            return _iou(shifted, site_mask)
+        shifted_within = _shift_mask(_rotate_zoom(within, angle, scale), dx, dy)
+        return _iou(shifted, site_mask, shifted_within)
 
     candidates: list[tuple[float, float, float, float, float]] = []
     for scale in scales:
@@ -190,13 +260,13 @@ def fit(template_mask: np.ndarray, site_mask: np.ndarray, *, xue: tuple[float, f
             # фоновых окнах, где пик корреляции приходится на край.
             dx = float(np.clip(dx, -limit, limit))
             dy = float(np.clip(dy, -limit, limit))
-            scored = evaluate(float(angle), float(scale), dx, dy)
+            scored = score(float(angle), float(scale), dx, dy)
             if scored is None:
                 continue
-            candidates.append((scored[0], float(angle), float(scale), dx, dy))
+            candidates.append((scored, float(angle), float(scale), dx, dy))
     candidates.sort(reverse=True)
 
-    best: Fit | None = None
+    best_params: tuple[float, float, float, float, float] | None = None
     # refine=False — только грубая сетка: нужно протоколу оценки, где считаются сотни наложений
     # на фоне, а не одно решающее.
     for _score, angle, scale, dx, dy in (candidates[:top] if refine else candidates[:1]):
@@ -211,14 +281,19 @@ def fit(template_mask: np.ndarray, site_mask: np.ndarray, *, xue: tuple[float, f
                     tries = [(dx + ddx, dy + ddy) for ddx in (-4.0, 0.0, 4.0)
                              for ddy in (-4.0, 0.0, 4.0)]
                 for sdx, sdy in tries:
-                    scored = evaluate(angle + d_angle, scale + d_scale, sdx, sdy)
+                    scored = score(angle + d_angle, scale + d_scale, sdx, sdy)
                     if scored is None:
                         continue
-                    iou, chamfer = scored
-                    if best is None or iou > best.iou:
-                        best = Fit(rotate_deg=angle + d_angle, scale=scale + d_scale,
-                                   shift_x=sdx, shift_y=sdy, iou=iou, chamfer_px=chamfer)
-    assert best is not None, "ни один вариант не помещается в окно: проверь масштабы шаблона"
+                    if best_params is None or scored > best_params[0]:
+                        best_params = (scored, angle + d_angle, scale + d_scale, sdx, sdy)
+    assert best_params is not None, "ни один вариант не помещается в окно: проверь масштабы шаблона"
+    _, angle, scale, dx, dy = best_params
+    placed = _shift_mask(_rotate_zoom(template_mask, angle, scale), dx, dy)
+    placed_within = (None if within is None
+                     else _shift_mask(_rotate_zoom(within, angle, scale), dx, dy))
+    iou, chamfer = metrics(placed, site_mask, within=placed_within)
+    best = Fit(rotate_deg=angle, scale=scale, shift_x=dx, shift_y=dy, iou=iou,
+               chamfer_px=chamfer)
     best.xue_xy = _transform_point(xue, best, size)
     return best
 

@@ -216,16 +216,48 @@ def window_km_for(template: catalog.Template, factor: float) -> float:
     return round(max(template.scale_km) * factor, 1)
 
 
-def window_km_small_for(template: catalog.Template, factor: float) -> float | None:
-    """Окно в масштабе текста трактата (сотни метров): из rules.scale_text_km, если задан.
+def template_island_spacing(template: catalog.Template) -> float | None:
+    """Медианный шаг между соседними островами рисунка в долях стороны шаблона (0..1).
 
-    По листу 21 湖蕩聚砂 — форма в сотни метров (пески в 半里–里 друг от друга), а scale_km —
-    городской перенос (OneTree). Мировой поиск проверяет оба масштаба; None — масштаба текста нет.
+    Считается по центрам узлов `island` в graph.json: для каждого острова — расстояние до
+    ближайшего соседа, медиана. На T-004 жемчужины стоят через 0,14 (71,7 px из 512), на
+    T-001 — через 0,248 (127 px). Это шаг *между песками* с листа 21, а не размер формы.
+    """
+    nodes = [n for n in (template.graph.get("nodes") or []) if n.get("kind") == "island"]
+    if len(nodes) < 2:
+        return None
+    nearest: list[float] = []
+    for i, a in enumerate(nodes):
+        nearest.append(min(
+            math.hypot(float(a["x"]) - float(b["x"]), float(a["y"]) - float(b["y"]))
+            for j, b in enumerate(nodes) if j != i))
+    nearest.sort()
+    mid = len(nearest) // 2
+    return nearest[mid] if len(nearest) % 2 else (nearest[mid - 1] + nearest[mid]) / 2.0
+
+
+def window_km_small_for(template: catalog.Template, factor: float) -> float | None:
+    """Окно в масштабе текста: (1 / шаг островов) × шаг_км × factor.
+
+    `rules.scale_text_km` — шаг между соседними песками (半里–里 ≈ 0,3–0,6 км), не размер
+    формы. Размер шаблона = шаг / island_spacing, окно = max(шаг) × factor / spacing:
+    T-004 — 0,6 × 1,4 / 0,14 = 6,0 км; T-001 — 0,6 × 1,4 / 0,248 = 3,4 км.
+    `scale_km` — городской перенос (OneTree); None — масштаба текста нет.
     """
     span = template.scale_text_km
-    if not span:
+    spacing = template_island_spacing(template)
+    if not span or not spacing:
         return None
-    return round(max(span) * factor, 2)
+    return round(max(span) * factor / spacing, 1)
+
+
+def text_scale_for(template: catalog.Template, window_km: float | None) -> float | None:
+    """Масштаб шаблона в окне: sqrt(шаг_min × шаг_max) / spacing / окно (≈0,505)."""
+    span = template.scale_text_km
+    spacing = template_island_spacing(template)
+    if not span or not spacing or not window_km:
+        return None
+    return round(math.sqrt(span[0] * span[1]) / spacing / window_km, 3)
 
 
 def pixel_m_for(window_km: float, size: int) -> float:
@@ -322,9 +354,11 @@ def main() -> int:
         scale = round(math.sqrt(template.scale_km[0] * template.scale_km[1]) / window_km, 3)
 
         water_t = overlay.load_mask(template.mask_path, args.size)
+        within_t = overlay.hull_mask(water_t)
         target = window_around(example["water"], example["pixel_m"], window_km, args.size,
                                example["px"])
-        found = overlay.fit(water_t, target, xue=template.xue, scales=(scale,), refine=True)
+        found = overlay.fit(water_t, target, xue=template.xue, scales=(scale,), refine=True,
+                            within=within_t)
 
         exclude = [((example["px"][0], example["px"][1]), args.exclude_km)]
         per_place = max(1, args.n_background // max(1, len(places)))
@@ -334,7 +368,7 @@ def main() -> int:
             for window in background_tiles(item["water"], item["pixel_m"], window_km,
                                            args.size, exclude, rng, per_place):
                 bg = overlay.fit(water_t, window, xue=template.xue, scales=(scale,),
-                                 refine=False)
+                                 refine=False, within=within_t)
                 bg_iou.append(bg.iou)
                 bg_chamfer.append(bg.chamfer_px)
 
@@ -356,34 +390,37 @@ def main() -> int:
         small_km = window_km_small_for(template, args.window_factor)
         span = template.scale_text_km
         if small_km and span:
-            small_scale = round(math.sqrt(span[0] * span[1]) / small_km, 3)
-            mask_px = float(example["pixel_m"])
-            native_px = int(round(small_km * 1000.0 / mask_px))
-            # сетка малого окна не крупнее нативной: на маске 10 м окно 1,4 км = 140×140
-            grid = max(MIN_NATIVE_PX, min(args.size, native_px))
-            small = {"window_km": small_km, "scale": small_scale, "grid": grid,
-                     "grid_px_m": pixel_m_for(small_km, grid),
-                     "mask_px_m": round(mask_px, 2), "native_px": native_px,
-                     "measured": False}
-            if scale_is_measured(small_km, grid, mask_px):
-                small_target = window_around(example["water"], mask_px, small_km,
-                                             grid, example["px"])
-                if small_target is not None:
-                    small_water_t = overlay.load_mask(template.mask_path, grid)
-                    small_fit = overlay.fit(small_water_t, small_target, xue=template.xue,
-                                            scales=(small_scale,), refine=True)
-                    small.update(measured=True, iou=round(small_fit.iou, 3),
-                                 chamfer=round(small_fit.chamfer_px, 1))
-            if not small["measured"]:
-                small["reason"] = (
-                    f"маска {mask_px:g} м: окно {small_km:g} км = {native_px}×{native_px} нативных "
-                    f"пикселей (сетка {grid}², {small['grid_px_m']:g} м/пиксель) — меньше "
-                    f"{MIN_NATIVE_PX} нативных пикселей или сетка мельче маски; нужна вода "
-                    f"точнее {mask_px:g} м, напр. OSM water polygons (--cell 10)")
-            rows[-1]["small_window"] = small
+            small_scale = text_scale_for(template, small_km)
+            if small_scale is not None:
+                mask_px = float(example["pixel_m"])
+                native_px = int(round(small_km * 1000.0 / mask_px))
+                # сетка не крупнее args.size и не мельче нативной
+                grid = max(MIN_NATIVE_PX, min(args.size, native_px))
+                small = {"window_km": small_km, "scale": small_scale, "grid": grid,
+                         "grid_px_m": pixel_m_for(small_km, grid),
+                         "mask_px_m": round(mask_px, 2), "native_px": native_px,
+                         "measured": False}
+                if scale_is_measured(small_km, grid, mask_px):
+                    small_target = window_around(example["water"], mask_px, small_km,
+                                                 grid, example["px"])
+                    if small_target is not None:
+                        small_water_t = overlay.load_mask(template.mask_path, grid)
+                        small_fit = overlay.fit(small_water_t, small_target, xue=template.xue,
+                                                scales=(small_scale,), refine=True,
+                                                within=overlay.hull_mask(small_water_t))
+                        small.update(measured=True, iou=round(small_fit.iou, 3),
+                                     chamfer=round(small_fit.chamfer_px, 1))
+                if not small["measured"]:
+                    small["reason"] = (
+                        f"маска {mask_px:g} м: окно {small_km:g} км = {native_px}×{native_px} "
+                        f"нативных пикселей (сетка {grid}², {small['grid_px_m']:g} м/пиксель) — "
+                        f"меньше {MIN_NATIVE_PX} нативных пикселей или сетка мельче маски; "
+                        f"нужна вода точнее {mask_px:g} м, напр. OSM water polygons (--cell 10)")
+                rows[-1]["small_window"] = small
 
         if template.name in ISLAND_FORMS:
             isl_t = template_islands(template, args.size)
+            isl_within = overlay.hull_mask(isl_t)
             isl_s = site_islands(target)
             km_per_px = window_km / args.size
             stats = island_stats(isl_s, km_per_px)
@@ -395,12 +432,12 @@ def main() -> int:
                     if not isl_w.any():
                         continue
                     bg_fit = overlay.fit(isl_t, isl_w, xue=template.xue, scales=(scale,),
-                                         refine=False)
+                                         refine=False, within=isl_within)
                     bg_isl.append(bg_fit.iou)
             iou_isl = 0.0
             if isl_t.any() and isl_s.any():
                 iou_isl = overlay.fit(isl_t, isl_s, xue=template.xue, scales=(scale,),
-                                      refine=True).iou
+                                      refine=True, within=isl_within).iou
             island_rows.append({
                 "template": template.name, "place": name, "iou": round(iou_isl, 3),
                 "bg_median": round(float(np.median(bg_isl)), 3) if bg_isl else float("nan"),
@@ -424,7 +461,8 @@ def main() -> int:
         for noise in (0.0, 0.02):
             fake = distort(water_t, angle, k, (9.0, -6.0), noise,
                            np.random.default_rng(args.seed))
-            got = overlay.fit(water_t, fake, xue=template.xue, scales=(k,), refine=True)
+            got = overlay.fit(water_t, fake, xue=template.xue, scales=(k,), refine=True,
+                              within=within_t)
             err = min(abs(got.rotate_deg - angle), 360 - abs(got.rotate_deg - angle))
             control_rows.append({"template": template.name, "noise": noise,
                                  "angle_true": angle, "angle_found": got.rotate_deg,

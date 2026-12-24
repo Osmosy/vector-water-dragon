@@ -1,16 +1,19 @@
-"""Протокол: пиксель рядом с окном; сетка мельче исходной маски не мерит."""
+"""Протокол: пиксель рядом с окном; сетка мельче маски не мерит; окно — из шага песков."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
+import numpy as np
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
 import evaluate as ev  # noqa: E402  (evaluate сам добавляет src в sys.path)
-from waterdragon import catalog  # noqa: E402
+from waterdragon import catalog, overlay  # noqa: E402
 
 
 def test_pixel_m_for():
@@ -35,7 +38,24 @@ def test_cell_ten_mask_measures_text_window():
     assert ev.MIN_NATIVE_PX == 100
 
 
-def test_text_window_for_island_forms():
-    t4 = catalog.load("T-004")
-    assert ev.window_km_small_for(t4, 1.4) == 1.4
-    assert round(1.4 * 1000 / 30.0) == 47
+def test_island_spacing_and_text_window():
+    """Шаг между песками — не размер формы: окно = max(шаг) × factor / шаг островов."""
+    t4, t1 = catalog.load("T-004"), catalog.load("T-001")
+    assert ev.template_island_spacing(t4) == pytest.approx(0.14, abs=1e-3)
+    assert ev.template_island_spacing(t1) == pytest.approx(0.248, abs=1e-3)
+    assert ev.window_km_small_for(t4, 1.4) == 6.0    # 0,6 × 1,4 / 0,14
+    assert ev.window_km_small_for(t1, 1.4) == 3.4    # 0,6 × 1,4 / 0,248
+    assert ev.text_scale_for(t4, 6.0) == pytest.approx(0.503, abs=0.005)
+    assert ev.text_scale_for(t1, 3.4) == pytest.approx(0.503, abs=0.005)
+
+
+def test_hull_mask_limits_evaluation_area():
+    """За краем рисунка — «неизвестно»: полное водой окно не занижает IoU формы."""
+    tmpl = overlay.load_mask(catalog.load("T-004").mask_path, 140)
+    hull = overlay.hull_mask(tmpl, pad=0.07)
+    assert hull.sum() > tmpl.sum()
+    water_all = np.ones((140, 140), dtype=bool)
+    iou_plain, _ = overlay.metrics(tmpl, water_all)
+    iou_hull, _ = overlay.metrics(tmpl, water_all, within=hull)
+    assert iou_plain == pytest.approx(float(tmpl.mean()), abs=1e-3)
+    assert iou_hull > 0.7

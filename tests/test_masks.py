@@ -12,6 +12,9 @@ MASKS = ROOT / "masks"
 EXPECTED = {
     "new-york-r5-c10": "ac5ebd145daab5260bd5cf1cbaa131757926d87b0f40dfb2b880f5e00cc3be99",
     "xihu-r5-c10": "39956de15110e3d7670316b8d06b53cf5a1c8113bd367d25d7ad9997129cb061",
+    "qiandao-r10-c10": "c80a391e8e7ccc86cf4e14d1d3774ea34f6897eba6f49bdc754d6cc212b2cd3a",
+    "taihu-r10-c10": "8aab2cb2fe724b0da97d8caadb9729ae763cc55ca1f4e0c89bdaaa09ae75fa1b",
+    "xuanwu-r10-c10": "7baa716255bfd722f4a68546a4581506f6e8246e252b692d634005cb27ff95c7",
 }
 
 
