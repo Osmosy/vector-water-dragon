@@ -134,6 +134,65 @@ def background_tiles(water: np.ndarray, pixel_m: float, km: float, size: int,
     return out
 
 
+def island_centres(water: np.ndarray, pixel_m: float, min_km2: float = 0.004) -> list[tuple[float, float]]:
+    """Центроиды островов маски (суша, не связанная с рамкой) — для фона с закреплённой 穴.
+
+    Остров — полигон суши, не касающийся рамки; площадь не меньше `min_km2`. Полигоны даёт
+    rasterio.features.shapes (GDAL), это в разы быстрее numpy-заливки по 5000² маске.
+    """
+    from rasterio.features import shapes
+    from shapely.geometry import shape
+
+    h, w = water.shape
+    out: list[tuple[float, float]] = []
+    for geom, value in shapes(water.astype("uint8"), mask=~water):
+        if value != 0:
+            continue
+        poly = shape(geom)
+        minx, miny, maxx, maxy = poly.bounds
+        if minx <= 0 or miny <= 0 or maxx >= w - 1 or maxy >= h - 1:
+            continue
+        if poly.area * pixel_m * pixel_m / 1e6 < min_km2:
+            continue
+        c = poly.centroid
+        out.append((float(c.x), float(c.y)))
+    return out
+
+
+def island_tiles(water: np.ndarray, pixel_m: float, km: float, size: int,
+                 exclude: list[tuple[tuple[float, float], float]],
+                 rng: np.random.Generator, limit: int,
+                 centres: list[tuple[float, float]] | None = None) -> list[np.ndarray]:
+    """Окна той же величины, центр каждого — случайный остров маски (фон для anchored).
+
+    У 湖蕩聚砂 穴 стоит на острове; случайный центр окна почти всегда на воде, и фон
+    вырождается (медиана ~0). Здесь сравнивается «остров участка против случайного острова».
+    """
+    side = int(round(km * 1000.0 / pixel_m))
+    h, w = water.shape
+    if side >= min(h, w):
+        return []
+    if centres is None:
+        centres = island_centres(water, pixel_m)
+    out: list[np.ndarray] = []
+    for idx in rng.permutation(len(centres)):
+        if len(out) >= limit:
+            break
+        cx, cy = centres[int(idx)]
+        x0 = int(round(cx - side / 2.0))
+        y0 = int(round(cy - side / 2.0))
+        if x0 < 0 or y0 < 0 or x0 + side > w or y0 + side > h:
+            continue                      # остров у края маски: окно не помещается
+        if any(math.hypot(x0 + side / 2.0 - ex, y0 + side / 2.0 - ey) * pixel_m / 1000.0 < radius
+               for (ex, ey), radius in exclude):
+            continue
+        window = crop_at(water, pixel_m, km, size, y0, x0)
+        if window is None or window.mean() < 0.02:
+            continue
+        out.append(window)
+    return out
+
+
 def _flood(mask: np.ndarray, seeds: np.ndarray) -> np.ndarray:
     reach = seeds & mask
     while True:
