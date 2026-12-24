@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from waterdragon import catalog as catalog_mod
-from waterdragon.catalog import all_templates, load, validate_graph
+from waterdragon.catalog import all_template_names, all_templates, load, validate_graph
 from waterdragon.render import template_dirs
 
 
@@ -87,13 +87,38 @@ def test_real_graph_passes_validation():
 
 
 def test_meta_points_to_the_scan():
-    """Рисунок теперь сверен с вырезкой: в meta должны быть лист и признак сверки."""
+    """Рисунок сверен с вырезкой; у формы есть пример или явная отметка no_example."""
     for name in ("T-001", "T-002"):
         meta = load(name).meta
         assert meta["source"]["verified_against_scan"] is True, name
         assert meta["source"]["leaf"], name
         assert meta["source"]["crop"], name
-        assert meta["examples_positive"]
+    # T-002 — пример с двумя якорями 穴 (Заячий остров основной, Стрелка второй)
+    t2 = load("T-002").meta["examples_positive"][0]
+    assert t2["xue"]["lat"] == 59.950 and t2["xue"]["lon"] == 30.317
+    assert t2["xue_alt"][0]["lat"] == 59.944 and t2["xue_alt"][0]["lon"] == 30.306
+    # T-001 — форма без примера после снятия Нью-Йорка (заключение специалиста 23.12.2026)
+    t1 = load("T-001").meta
+    assert not t1["examples_positive"] and t1["examples_status"] == "no_example"
+
+
+def test_verdicts_follow_the_tract():
+    """Оценка формы трактатом хранится в meta.yaml: 吉 / 大吉 / 暫發 / unknown."""
+    kinds = {name: load(name).meta["verdict"]["kind"] for name in all_template_names()}
+    assert kinds["T-002"] == "吉"
+    assert kinds["T-003"] == "暫發"
+    assert kinds["T-005"] == "大吉"
+    assert kinds["T-001"] == kinds["T-004"] == "吉"
+    assert load("T-003").meta["xue_kind"] == "apparent"
+
+
+def test_new_york_belongs_to_t004_only():
+    """Нью-Йорк — T-004; у T-001 и T-005 примера нет; титул T-005 решён — 水母連珠格."""
+    t4 = load("T-004").meta["examples_positive"][0]
+    assert t4["xue"]["confirmed_by_specialist"] is True
+    for name in ("T-001", "T-005"):
+        assert not load(name).meta["examples_positive"], name
+    assert load("T-005").meta["name_zh"] == "水母連珠格"
 
 def test_variant_suffix_is_allowed():
     """T-001b — второй вариант той же формы: два графа одной формы не должны получать разные номера."""

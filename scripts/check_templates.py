@@ -36,6 +36,9 @@ from waterdragon.render import (SIZE, edge_mask, island_mask, mask_from_graph,  
 
 NODE_KINDS = {"source", "split", "merge", "island", "pool", "mouth", "bend"}
 EDGE_KINDS = {"channel", "arm", "outflow"}
+# Вердикты трактата: 吉 — благоприятная, 大吉 — высшая, 暫發 — временный расцвет, 凶 — неблагоприятная;
+# unknown — абзац листа ещё не прочитан (тогда оценка не выдумывается).
+VERDICT_KINDS = {"吉", "大吉", "暫發", "凶", "unknown"}
 MIN_WATER, MAX_WATER = 0.05, 0.70
 
 
@@ -106,8 +109,20 @@ def _check_meta(folder: Path, name: str) -> list[str]:
     if source.get("verified_against_scan") is not True:
         problems.append(f"{name}: meta.source.verified_against_scan не true — "
                         f"для этого каталога сверка со сканом обязательна")
-    if not meta.get("examples_positive"):
-        problems.append(f"{name}: нет примеров, где форма встречается")
+    verdict = meta.get("verdict") or {}
+    if not isinstance(verdict, dict) or not verdict.get("kind"):
+        problems.append(f"{name}: в meta.yaml нет verdict.kind — оценка формы трактатом обязательна")
+    elif str(verdict.get("kind")) not in VERDICT_KINDS:
+        problems.append(f"{name}: verdict.kind {verdict.get('kind')!r} вне {sorted(VERDICT_KINDS)}")
+    examples = list(meta.get("examples_positive") or []) + list(meta.get("examples_apparent") or [])
+    if not examples and meta.get("examples_status") != "no_example":
+        problems.append(f"{name}: нет примеров (examples_positive / examples_apparent) и не "
+                        f"указано examples_status: no_example")
+    for group in ("examples_positive", "examples_apparent"):
+        for i, ex in enumerate(meta.get(group) or []):
+            xue = ex.get("xue") or {}
+            if not isinstance(xue, dict) or "lat" not in xue or "lon" not in xue:
+                problems.append(f"{name}: {group}[{i}] — у xue нет lat/lon")
     return problems
 
 
