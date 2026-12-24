@@ -63,6 +63,8 @@ def test_hull_mask_limits_evaluation_area():
 
 def test_island_tiles_centre_on_island():
     """Фон anchored: центр окна — остров, а не вода (иначе фон вырожден, медиана ~0)."""
+    pytest.importorskip("rasterio")
+    pytest.importorskip("shapely")
     water = np.ones((400, 400), dtype=bool)
     water[190:210, 190:210] = False          # остров 20×20 в центре
     centres = ev.island_centres(water, 10.0)
@@ -79,6 +81,8 @@ def test_island_tiles_centre_on_island():
 
 def test_island_tiles_skip_edge_islands():
     """Остров у края маски: центр есть, но окно вокруг него не помещается — пропуск."""
+    pytest.importorskip("rasterio")
+    pytest.importorskip("shapely")
     water = np.ones((300, 300), dtype=bool)
     water[5:20, 5:20] = False
     assert len(ev.island_centres(water, 10.0)) == 1

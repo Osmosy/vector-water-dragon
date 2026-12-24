@@ -14,6 +14,8 @@ dependencies = ["numpy", "pyyaml", "pillow"]
 [project.optional-dependencies]
 # силуэт воды (маска участка) берётся из vector-geo-site; для наложения нужны его же зависимости
 site = ["rasterio", "pyproj", "shapely"]
+# проба текстового масштаба: island_centres/island_tiles читают полигоны островов через rasterio+shapely
+probe = ["rasterio", "shapely"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
