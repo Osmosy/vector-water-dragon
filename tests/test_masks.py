@@ -15,6 +15,11 @@ EXPECTED = {
     "qiandao-r10-c10": "c80a391e8e7ccc86cf4e14d1d3774ea34f6897eba6f49bdc754d6cc212b2cd3a",
     "taihu-r10-c10": "8aab2cb2fe724b0da97d8caadb9729ae763cc55ca1f4e0c89bdaaa09ae75fa1b",
     "xuanwu-r10-c10": "7baa716255bfd722f4a68546a4581506f6e8246e252b692d634005cb27ff95c7",
+    "qiandao-r25-c10": "3c29795417525299e2d32d0990488593884f7098cb964d07858c7dd51f46b3ac",
+    "chaohu-r10-c10": "5977e349cc17a216470cb8e4fc46f9bd110c01898584d3b882f7233dd58a1789",
+    "hongze-r10-c10": "2370fd9be89aa2a654952ddf0897748c2fa0e2283775495307e3cf3a336f7156",
+    "zhelin-r10-c10": "c468008a83d7b8dca014ed1f3fa259243622a887ba9f9cf4ff951638e7259567",
+    "danjiangkou-r10-c10": "b28fdf785a07abae057a7ddbd0afd2783f1b5a996c44e7b66c8d7fa38885564b",
 }
 
 
@@ -25,7 +30,7 @@ def test_masks_are_committed_with_provenance():
         assert tif.exists(), tif
         assert hashlib.sha256(tif.read_bytes()).hexdigest() == digest, name
         assert (folder / "silhouette.json").exists(), name
-        assert tif.stat().st_size < 100_000, "маска 0/1 в сжатом TIFF — килобайты"
+        assert tif.stat().st_size < 1_500_000, "маска 0/1 в сжатом TIFF — доли килобайта на тыс. px"
 
 
 def test_probe_parse_point():
