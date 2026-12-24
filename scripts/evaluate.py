@@ -216,6 +216,18 @@ def window_km_for(template: catalog.Template, factor: float) -> float:
     return round(max(template.scale_km) * factor, 1)
 
 
+def window_km_small_for(template: catalog.Template, factor: float) -> float | None:
+    """Окно в масштабе текста трактата (сотни метров): из rules.scale_text_km, если задан.
+
+    По листу 21 湖蕩聚砂 — форма в сотни метров (пески в 半里–里 друг от друга), а scale_km —
+    городской перенос (OneTree). Мировой поиск проверяет оба масштаба; None — масштаба текста нет.
+    """
+    span = template.scale_text_km
+    if not span:
+        return None
+    return round(max(span) * factor, 2)
+
+
 def distort(mask: np.ndarray, angle: float, scale: float, shift: tuple[float, float],
             noise: float, rng: np.random.Generator) -> np.ndarray:
     rot = overlay._rotate_zoom(mask, angle, scale)
@@ -318,6 +330,19 @@ def main() -> int:
             "bg_chamfer_median": round(float(np.median(bg_chamfer)), 1) if bg_chamfer else float("nan"),
             "pct_chamfer": round(worse_share(bg_chamfer, found.chamfer_px, lower_is_better=True), 1),
         })
+
+        small_km = window_km_small_for(template, args.window_factor)
+        span = template.scale_text_km
+        if small_km and span:
+            small_scale = round(math.sqrt(span[0] * span[1]) / small_km, 3)
+            small_target = window_around(example["water"], example["pixel_m"], small_km,
+                                         args.size, example["px"])
+            if small_target is not None:
+                small_fit = overlay.fit(water_t, small_target, xue=template.xue,
+                                        scales=(small_scale,), refine=True)
+                rows[-1]["small_window"] = {"window_km": small_km, "scale": small_scale,
+                                            "iou": round(small_fit.iou, 3),
+                                            "chamfer": round(small_fit.chamfer_px, 1)}
 
         if template.name in ISLAND_FORMS:
             isl_t = template_islands(template, args.size)
@@ -441,6 +466,18 @@ def write_report(path: Path, rows, island_rows, control_rows, island_notes, args
             lines.append(f"| {r['template']} | {r['place']} | **{r['iou']}** | {r['bg_median']} | "
                          f"{r['pct']} % (n={r['bg_n']}) | {r['islands_template']} | "
                          f"{r['islands_site']} | {areas} |")
+    small_rows = [r for r in rows if r.get("small_window")]
+    if small_rows:
+        lines += ["", "## Текстовый масштаб (сотни метров, `rules.scale_text_km`)", "",
+                  "Окно из `scale_text_km` × factor: у 湖蕩聚砂 пески стоят в 半里–里 (≈0,3–0,6 км) "
+                  "друг от друга, форма — в сотни метров; `scale_km` — городской перенос (OneTree).",
+                  "", "| Шаблон | Участок | Окно, км | Масштаб | IoU | chamfer, px |",
+                  "|---|---|---|---|---|---|"]
+        for r in small_rows:
+            s = r["small_window"]
+            lines.append(f"| {r['template']} | {r['place']} | {s['window_km']:g} | {s['scale']} | "
+                         f"{s['iou']} | {s['chamfer']} |")
+
     if island_notes:
         lines += ["", "## Маска островов: что видно глазами", ""]
         for note in island_notes:

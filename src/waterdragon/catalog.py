@@ -38,6 +38,14 @@ class Template:
         return float(point.get("x", 0.5)), float(point.get("y", 0.5))
 
     @property
+    def scale_text_km(self) -> tuple[float, float] | None:
+        """Масштаб самой формы по тексту трактата (сотни метров); None — не задан."""
+        span = (self.graph.get("rules") or {}).get("scale_text_km")
+        if not span:
+            return None
+        return float(span[0]), float(span[1])
+
+    @property
     def mask_path(self) -> Path:
         return self.folder / "mask.png"
 
@@ -92,6 +100,14 @@ def validate_graph(graph: dict) -> list[str]:
         errors.append("rules.scale_km: нужен возрастающий диапазон [min, max], км")
     if "islands" not in rules:
         errors.append("rules.islands: правило островов обязательно")
+    text_span = rules.get("scale_text_km")
+    if text_span is not None:
+        if not (isinstance(text_span, list) and len(text_span) == 2
+                and float(text_span[0]) < float(text_span[1])):
+            errors.append("rules.scale_text_km: нужен возрастающий диапазон [min, max], км")
+        elif isinstance(span, list) and len(span) == 2 and float(text_span[1]) > float(span[0]):
+            errors.append("rules.scale_text_km: текстовый масштаб больше нижней границы "
+                          "scale_km — это уже городской перенос")
 
     xue = graph.get("xue") or {}
     for axis in ("x", "y"):
