@@ -45,11 +45,14 @@ from waterdragon import catalog, overlay  # noqa: E402
 
 ELONGATION = 1.5      # вытянутый остров: √(λ1/λ2) ≥ 1.5
 ALIGN_DEG = 30.0      # ось «к 穴»: угол ≤ 30°
+MIN_ELONGATED = 3     # доля из двух островов (2 из 2 = 100 %) — не мера: меньше трёх — null
 TRANSVERSE = (60.0, 90.0)   # ось поперёк 朝
 REAR_DEG = 45.0       # задний сектор
 BAR_KM = (0.3, 2.0)
 RING_KM = (0.3, 1.5)
-SPACING_KM = (0.3, 0.6)
+# 半里–里: 清里 ≈ 576 м (1 ли = 180 丈, 营造尺 32 см → 1 丈 = 3,2 м → 576 м; миньский ли ≈ 560 м);
+# полли ≈ 0,288 км, ли ≈ 0,576 км. Прежнее «0,3–0,6 км» — округление вверх (им посчитаны окна).
+SPACING_KM = (0.28, 0.58)
 
 
 def parse_point(text: str) -> tuple[float, float]:
@@ -125,12 +128,15 @@ def shape_numbers(islands: np.ndarray, water: np.ndarray, km_per_px: float,
 
     # 雙雙回頭顧穴: вытянутые острова, ось к 穴
     elongated = [o for o in objs if o["elongation"] is not None and o["elongation"] >= ELONGATION]
-    aligned = 0
-    for o in elongated:
-        to_xue = math.degrees(math.atan2(c0 - o["cy"], c0 - o["cx"]))
-        if _angle_between_line_and_dir(o["axis_deg"], to_xue) <= ALIGN_DEG:
-            aligned += 1
-    axis_share = round(aligned / len(elongated), 3) if elongated else None
+    axis_measured = len(elongated) >= MIN_ELONGATED
+    axis_share = None
+    if axis_measured:
+        aligned = 0
+        for o in elongated:
+            to_xue = math.degrees(math.atan2(c0 - o["cy"], c0 - o["cx"]))
+            if _angle_between_line_and_dir(o["axis_deg"], to_xue) <= ALIGN_DEG:
+                aligned += 1
+        axis_share = round(aligned / len(elongated), 3)
 
     # 橫砂架欄于後: вытянутый остров поперёк 朝 позади 穴
     bar_behind = None
@@ -177,6 +183,7 @@ def shape_numbers(islands: np.ndarray, water: np.ndarray, km_per_px: float,
 
     return {
         "islands_n": len(objs), "elongated_n": len(elongated),
+        "axis_measured": axis_measured, "axis_min_elongated": MIN_ELONGATED,
         "sectors8": len(sectors), "axis_share": axis_share, "bar_behind": bar_behind,
         "lake_round": lake_round, "water_ring": water_ring, "on_island": on_island,
         "spacing_km": spacing, "spacing_ok": spacing_ok,
@@ -222,6 +229,7 @@ def measure(mask_path: Path, lat: float, lon: float, templates: list[str], *,
             grid_max: int = 320, pad: float = 0.07) -> dict:
     water, pixel_m, transform, crs = ev.read_water(mask_path)
     px = ev.lonlat_to_pixel(transform, crs, lon, lat)
+    px, xue_shift_m = ev.snap_to_island(water, pixel_m, px)
     bgs = [ev.read_water(path) for path in (background_masks or [])]
     rng = np.random.default_rng(seed)
     rows = []
@@ -270,7 +278,7 @@ def measure(mask_path: Path, lat: float, lon: float, templates: list[str], *,
                     bg_bool[key].append(nums[key])
         row = {"template": name, "window_km": window_km, "grid": grid,
                "rotate_deg": fit.rotate_deg, "forward_deg": round(fwd, 1),
-               "site": site, "stats": {}}
+               "xue_shift_m": xue_shift_m, "site": site, "stats": {}}
         st = row["stats"]
         st["axis_share"] = _num_stats(bg_vals["axis_share"], site["axis_share"])
         st["sectors8"] = _num_stats(bg_vals["sectors8"], site["sectors8"])
@@ -280,6 +288,7 @@ def measure(mask_path: Path, lat: float, lon: float, templates: list[str], *,
         st["lake_round"] = _bool_stats(bg_bool["lake_round"], site["lake_round"])
         rows.append(row)
     return {"mask": str(mask_path), "lat": lat, "lon": lon, "pixel_m": float(pixel_m),
+            "xue_shift_m": xue_shift_m,
             "background_masks": [str(p) for p in (background_masks or [])], "rows": rows}
 
 
@@ -303,16 +312,28 @@ def main() -> int:
                      background_masks=[Path(p) for p in args.background_mask],
                      factor=args.factor, exclude_km=args.exclude_km,
                      n_background=args.n_background, seed=args.seed, grid_max=args.grid_max)
-    print(f"{args.title or args.mask}: {lat:.5f}, {lon:.5f}; пиксель {result['pixel_m']:g} м")
+    shift = result.get("xue_shift_m")
+    if shift is None:
+        shift_txt = "; 穴 на воде, остров дальше 50 м — не сдвигалась"
+    elif shift == 0:
+        shift_txt = "; 穴 на острове"
+    else:
+        shift_txt = f"; 穴 сдвинута на остров на {shift:g} м"
+    print(f"{args.title or args.mask}: {lat:.5f}, {lon:.5f}; пиксель {result['pixel_m']:g} м{shift_txt}")
     for row in result["rows"]:
         s, st = row["site"], row["stats"]
         print(f"  {row['template']}: окно {row['window_km']:g} км, островов {s['islands_n']} "
               f"(вытянутых {s['elongated_n']}), поворот {row['rotate_deg']}°, 朝 {row['forward_deg']}°")
+        if s["axis_measured"]:
+            axis_txt = (f"axis_share {s['axis_share']} (медиана {st['axis_share']['bg_median']}, "
+                        f"перц. {st['axis_share']['pct']} %)")
+        else:
+            axis_txt = (f"axis_share не измерено (вытянутых {s['elongated_n']} < "
+                        f"{s['axis_min_elongated']})")
         print(f"      sectors8 {s['sectors8']} (фон медиана {st['sectors8']['bg_median']}, "
-              f"перц. {st['sectors8']['pct']} %); axis_share {s['axis_share']} "
-              f"(медиана {st['axis_share']['bg_median']}, перц. {st['axis_share']['pct']} %) — "
-              f"ОСНОВНАЯ; spacing {s['spacing_km']} км ({s['spacing_ok']}; медиана "
-              f"{st['spacing_km']['bg_median']}, перц. {st['spacing_km']['pct']} %)")
+              f"перц. {st['sectors8']['pct']} %); {axis_txt} — ОСНОВНАЯ; spacing {s['spacing_km']} км "
+              f"({s['spacing_ok']}; медиана {st['spacing_km']['bg_median']}, перц. "
+              f"{st['spacing_km']['pct']} %)")
         print(f"      bar_behind {s['bar_behind']} (доля фона {st['bar_behind']['bg_true_share']}); "
               f"lake_round {s['lake_round']} (вода в кольце {s['water_ring']}, доля фона "
               f"{st['lake_round']['bg_true_share']})")

@@ -40,9 +40,9 @@ def test_shape_numbers_axis_to_xue_and_spacing():
     from evaluate import site_islands
     islands = site_islands(water)
     nums = sm.shape_numbers(islands, water, km_per_px=0.01, forward_deg=90.0)
-    # верхний остров вытянут и смотрит на 穴 (центр окна) → доля 1.0
+    # вытянутый один (< 3) → основная мера не измерена
     assert nums["elongated_n"] == 1
-    assert nums["axis_share"] == 1.0
+    assert nums["axis_measured"] is False and nums["axis_share"] is None
     # сектора: сверху (север) и слева снизу → 2 сектора
     assert nums["sectors8"] == 2
     # 穴 в центре — вода, не остров
@@ -50,6 +50,43 @@ def test_shape_numbers_axis_to_xue_and_spacing():
     # расстояние между центрами (49.5, 17) и (28.5, 58.5) → 0,465 км
     assert nums["spacing_km"] == 0.465
     assert nums["spacing_ok"] == 1
+
+
+def test_axis_share_needs_three_elongated():
+    size = 100
+    water = _blank(size)
+    # три вертикальных острова на одной оси x = 49.5 → все смотрят на 穴
+    water[5:25, 47:53] = False
+    water[33:45, 47:53] = False
+    water[70:95, 47:53] = False
+    from evaluate import site_islands
+    islands = site_islands(water)
+    nums = sm.shape_numbers(islands, water, km_per_px=0.01)
+    assert nums["elongated_n"] == 3 and nums["axis_measured"] is True
+    assert nums["axis_share"] == 1.0
+
+
+def test_spacing_range_is_half_li_to_li():
+    """半里–里: 清里 576 м → 0,288–0,576 км; округлённо 0,28–0,58."""
+    assert sm.SPACING_KM == (0.28, 0.58)
+    assert sm.MIN_ELONGATED == 3
+
+
+def test_snap_to_island():
+    from evaluate import snap_to_island, site_islands
+
+    water = _blank(400)
+    water[195:200, 195:200] = False           # остров 5×5 в центре
+    # точка на острове → сдвиг 0
+    px, shift = snap_to_island(water, 10.0, (197.0, 197.0))
+    assert shift == 0.0
+    # точка в 4 px (40 м) от острова → сдвиг 40 м, на сушу (199, 197)
+    px, shift = snap_to_island(water, 10.0, (203.0, 197.0))
+    assert shift == 40.0 and px == (199.0, 197.0)
+    # в 20 px (200 м) → дальше 50 м, точка не сдвигается
+    px, shift = snap_to_island(water, 10.0, (220.0, 197.0))
+    assert shift is None and px == (220.0, 197.0)
+    assert site_islands(water).any()
 
 
 def test_bar_behind_transverse_rear():

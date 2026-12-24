@@ -134,6 +134,28 @@ def background_tiles(water: np.ndarray, pixel_m: float, km: float, size: int,
     return out
 
 
+def snap_to_island(water: np.ndarray, pixel_m: float, centre: tuple[float, float],
+                   max_m: float = 50.0) -> tuple[tuple[float, float], float | None]:
+    """Сдвиг 穴 на ближайший остров не дальше `max_m` метров; 0,0 — точка уже на острове.
+
+    Нужен там, где 穴 задана координатой и может попасть в воду: 小瀛洲 — остров-кольцо с
+    прудами внутри, точка 30.24124, 120.14048 в воде в 10 м от суши. `None` — острова в
+    пределах допуска нет, точка остаётся как была. Возвращает (новый px, shift_m).
+    """
+    islands = site_islands(water)
+    ys, xs = np.nonzero(islands)
+    if xs.size == 0:
+        return centre, None
+    d = np.hypot(xs - float(centre[0]), ys - float(centre[1]))
+    i = int(np.argmin(d))
+    shift_m = float(d[i]) * pixel_m
+    if shift_m <= 0.0:
+        return (float(xs[i]), float(ys[i])), 0.0
+    if shift_m > max_m:
+        return centre, None
+    return (float(xs[i]), float(ys[i])), round(shift_m, 1)
+
+
 def island_centres(water: np.ndarray, pixel_m: float, min_km2: float = 0.004) -> list[tuple[float, float]]:
     """Центроиды островов маски (суша, не связанная с рамкой) — для фона с закреплённой 穴.
 
