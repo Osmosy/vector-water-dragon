@@ -99,6 +99,7 @@ def probe(mask_path: Path, lat: float, lon: float, templates: list[str], *,
           pool_limit: int = 250, seed: int = 7, grid_max: int = 320, pad: float = 0.07) -> dict:
     water, pixel_m, transform, crs = ev.read_water(mask_path)
     px = ev.lonlat_to_pixel(transform, crs, lon, lat)
+    px, xue_shift_m = ev.snap_to_island(water, pixel_m, px)
     bgs = [ev.read_water(path) for path in (background_masks or [])]
     rng = np.random.default_rng(seed)
     rows = []
@@ -153,7 +154,7 @@ def probe(mask_path: Path, lat: float, lon: float, templates: list[str], *,
             "template": name, "window_km": window_km,
             "island_spacing": round(spacing, 4), "grid": grid, "pixel_m": float(pixel_m),
             "measured": measured, "scale": scale, "hull_share": round(float(within_t.mean()), 3),
-            "water_share": round(float(target.mean()), 3),
+            "water_share": round(float(target.mean()), 3), "xue_shift_m": xue_shift_m,
             "islands_site": len(stats), "island_areas_km2": [s["km2"] for s in stats[:6]],
         }
         for mode, anchor in (("free", False), ("anchored", True)):
@@ -194,6 +195,7 @@ def probe(mask_path: Path, lat: float, lon: float, templates: list[str], *,
                                                    else None, bg_isl)}
         rows.append(row)
     return {"mask": str(mask_path), "lat": lat, "lon": lon, "pixel_m": float(pixel_m),
+            "xue_shift_m": xue_shift_m,
             "background_masks": [str(p) for p in (background_masks or [])], "rows": rows}
 
 
@@ -222,7 +224,14 @@ def main() -> int:
                    n_background=args.n_background,
                    n_island_background=args.n_island_background,
                    pool_limit=args.pool_limit, seed=args.seed, grid_max=args.grid_max)
-    print(f"{args.title or args.mask}: {lat:.5f}, {lon:.5f}; пиксель {result['pixel_m']:g} м")
+    shift = result.get("xue_shift_m")
+    if shift is None:
+        shift_txt = "; 穴 на воде, остров дальше 50 м — не сдвигалась"
+    elif shift == 0:
+        shift_txt = "; 穴 на острове"
+    else:
+        shift_txt = f"; 穴 сдвинута на остров на {shift:g} м"
+    print(f"{args.title or args.mask}: {lat:.5f}, {lon:.5f}; пиксель {result['pixel_m']:g} м{shift_txt}")
     for row in result["rows"]:
         print(f"  {row['template']}: окно {row['window_km']:g} км (шаг островов "
               f"{row['island_spacing']}, масштаб {row['scale']}), сетка {row['grid']}², "
