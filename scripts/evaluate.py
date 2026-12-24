@@ -228,6 +228,22 @@ def window_km_small_for(template: catalog.Template, factor: float) -> float | No
     return round(max(span) * factor, 2)
 
 
+def pixel_m_for(window_km: float, size: int) -> float:
+    """Размер пикселя сетки расчёта, м: окно пишется рядом с ним в протоколе."""
+    return round(window_km * 1000.0 / size, 2)
+
+
+def scale_is_measured(window_km: float, size: int, mask_pixel_m: float) -> bool:
+    """Мерит ли сетка форму в этом окне: она не должна быть заметно мельче исходной маски.
+
+    Окно 1,4 км при сетке 320² — пиксель 4,4 м, а маска воды 30 м (окно 1,4 км = 47×47
+    нативных пикселей): увеличение деталей не добавляет, только сглаживает — IoU такого окна
+    ничего не измеряет. Допуск 20 %: сетка 4,4 м при воде 5 м ещё мерит. Для масштаба текста
+    нужна вода точнее маски, напр. OSM water polygons.
+    """
+    return pixel_m_for(window_km, size) >= 0.8 * mask_pixel_m
+
+
 def distort(mask: np.ndarray, angle: float, scale: float, shift: tuple[float, float],
             noise: float, rng: np.random.Generator) -> np.ndarray:
     rot = overlay._rotate_zoom(mask, angle, scale)
@@ -320,6 +336,8 @@ def main() -> int:
 
         rows.append({
             "template": template.name, "place": name, "window_km": window_km,
+            "pixel_m": pixel_m_for(window_km, args.size),
+            "mask_px_m": round(float(example["pixel_m"]), 2),
             "scale": scale, "iou": round(found.iou, 3), "chamfer": round(found.chamfer_px, 1),
             "rotate": found.rotate_deg, "bg_n": len(bg_iou),
             "centre_px": [round(example["px"][0], 1), round(example["px"][1], 1)],
@@ -335,14 +353,26 @@ def main() -> int:
         span = template.scale_text_km
         if small_km and span:
             small_scale = round(math.sqrt(span[0] * span[1]) / small_km, 3)
-            small_target = window_around(example["water"], example["pixel_m"], small_km,
-                                         args.size, example["px"])
-            if small_target is not None:
-                small_fit = overlay.fit(water_t, small_target, xue=template.xue,
-                                        scales=(small_scale,), refine=True)
-                rows[-1]["small_window"] = {"window_km": small_km, "scale": small_scale,
-                                            "iou": round(small_fit.iou, 3),
-                                            "chamfer": round(small_fit.chamfer_px, 1)}
+            mask_px = float(example["pixel_m"])
+            native_px = int(round(small_km * 1000.0 / mask_px))
+            small = {"window_km": small_km, "scale": small_scale,
+                     "grid_px_m": pixel_m_for(small_km, args.size),
+                     "mask_px_m": round(mask_px, 2), "native_px": native_px,
+                     "measured": False}
+            if scale_is_measured(small_km, args.size, mask_px):
+                small_target = window_around(example["water"], mask_px, small_km,
+                                             args.size, example["px"])
+                if small_target is not None:
+                    small_fit = overlay.fit(water_t, small_target, xue=template.xue,
+                                            scales=(small_scale,), refine=True)
+                    small.update(measured=True, iou=round(small_fit.iou, 3),
+                                 chamfer=round(small_fit.chamfer_px, 1))
+            if not small["measured"]:
+                small["reason"] = (
+                    f"маска {mask_px:g} м: окно {small_km:g} км = {native_px}×{native_px} нативных "
+                    f"пикселей, сетка {args.size}² даёт {small['grid_px_m']:g} м/пиксель — "
+                    f"апсемплинг; нужна вода точнее {mask_px:g} м, напр. OSM water polygons")
+            rows[-1]["small_window"] = small
 
         if template.name in ISLAND_FORMS:
             isl_t = template_islands(template, args.size)
@@ -441,17 +471,19 @@ def write_report(path: Path, rows, island_rows, control_rows, island_notes, args
         f"- масштаб шаблона в окне: `sqrt(scale_km) / окно`;",
         f"- фон: до {args.n_background} **неперекрывающихся** окон того же размера из {len(args.place)} "
         f"речных и прибрежных масок по миру; окна ближе {args.exclude_km:g} км к примеру исключены;",
-        f"- сетка расчёта: {args.size}² (пиксель 30–60 м в зависимости от окна);",
+        f"- сетка расчёта: {args.size}²; размер пикселя = окно / {args.size} и пишется в таблицах "
+        "рядом с окном. Сетка мельче исходной маски не мерит: увеличение деталей не добавляет;",
         "- повторов и подгонки нет: масштаб берётся из `rules.scale_km`, поворот ищется по сетке 30°.",
         "",
         "## Вода: место в фоне",
         "",
-        "| Шаблон | Участок | Окно, км | Масштаб | IoU | Фон: медиана | Фон: 95 % | "
+        "| Шаблон | Участок | Окно, км | Пиксель, м | Масштаб | IoU | Фон: медиана | Фон: 95 % | "
         "**Перцентиль IoU** | chamfer, px | chamfer, км | Фон: медиана | **Перцентиль chamfer** |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
-        lines.append(f"| {r['template']} | {r['place']} | {r['window_km']:g} | {r['scale']} | "
+        lines.append(f"| {r['template']} | {r['place']} | {r['window_km']:g} | "
+                     f"{r.get('pixel_m', '—')} | {r['scale']} | "
                      f"**{r['iou']}** | {r['bg_iou_median']} | {r['bg_iou_p95']} | "
                      f"**{r['pct_iou']} %** (n={r['bg_n']}) | {r['chamfer']} | "
                      f"{r['chamfer_km']} | {r['bg_chamfer_median']} | **{r['pct_chamfer']} %** |")
@@ -471,12 +503,21 @@ def write_report(path: Path, rows, island_rows, control_rows, island_notes, args
         lines += ["", "## Текстовый масштаб (сотни метров, `rules.scale_text_km`)", "",
                   "Окно из `scale_text_km` × factor: у 湖蕩聚砂 пески стоят в 半里–里 (≈0,3–0,6 км) "
                   "друг от друга, форма — в сотни метров; `scale_km` — городской перенос (OneTree).",
-                  "", "| Шаблон | Участок | Окно, км | Масштаб | IoU | chamfer, px |",
-                  "|---|---|---|---|---|---|"]
+                  "", "| Шаблон | Участок | Окно, км | Пиксель сетки, м | Маска, м | Нативных px | "
+                  "Масштаб | IoU | chamfer, px |", "|---|---|---|---|---|---|---|---|---|"]
+        small_notes: list[str] = []
         for r in small_rows:
             s = r["small_window"]
-            lines.append(f"| {r['template']} | {r['place']} | {s['window_km']:g} | {s['scale']} | "
-                         f"{s['iou']} | {s['chamfer']} |")
+            if s.get("measured"):
+                tail = f"{s['iou']} | {s['chamfer']} |"
+            else:
+                tail = "не измерено | — |"
+                small_notes.append(f"- {r['template']} ({r['place']}): {s['reason']}.")
+            lines.append(f"| {r['template']} | {r['place']} | {s['window_km']:g} | "
+                         f"{s['grid_px_m']:g} | {s['mask_px_m']:g} | {s['native_px']}×{s['native_px']} | "
+                         f"{s['scale']} | {tail}")
+        if small_notes:
+            lines += ["", *small_notes]
 
     if island_notes:
         lines += ["", "## Маска островов: что видно глазами", ""]
