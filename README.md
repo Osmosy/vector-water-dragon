@@ -29,12 +29,13 @@ T-002 = SLJ-1-07, T-003 = SLJ-2-03. Номер — место в работе, �
 | Примеры наложения | `examples/` | `fit.json` + `overlay.svg` для Нью-Йорка и Петербурга |
 | Маски протокола | `masks/` | `water_mask.tif` + `silhouette.json` для Нью-Йорка и Сиху (5 км, 10 м); команда, sha256 — `masks/README.md` |
 | Проба текстового масштаба | `scripts/text_scale_probe.py` | окно из шага песков (T-004 6,0 км, T-001 3,4 км) на маске 10 м; мера внутри оболочки шаблона +7 %; два режима: `free` (куда встала 穴, км до острова) и `anchored` (穴 = центр окна, основная мера — острова, фон — окна вокруг случайных островов `island_tiles`); фон ≥60 окон |
-| Тесты | `tests/` | 30 проверок, офлайн |
+| Мера по устройству формы | `scripts/shape_measure.py` | пять чисел листа 21 (四顧朝應, 雙雙回頭顧穴, 橫砂架欄于後, 四畔係湖蕩, 半里一里) по островам вокруг 穴; основная мера — `axis_share`; фон — `island_tiles` (≥60) |
+| Тесты | `tests/` | 35 проверок, офлайн (2 теста островов требуют rasterio+shapely — `pip install -e .[probe]`, иначе skip) |
 
 ## Как пользоваться
 
 ```bash
-python -m pytest -q                                   # 30 проверок, без сети
+python -m pytest -q                                   # 35 проверок, без сети
 python scripts/make_templates.py                      # пересобрать mask.png и drawing.svg из graph.json
 python scripts/check_templates.py                     # проверить граф, маску, «穴 на суше» и verdict
 python scripts/rules.py --mask <water_mask.tif> --at 59.950,30.317   # охват водой 朝抱 вокруг 穴
