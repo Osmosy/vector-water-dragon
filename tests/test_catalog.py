@@ -113,10 +113,10 @@ def test_verdicts_follow_the_tract():
 
 
 def test_island_forms_have_text_scale():
-    """Лист 21: 湖蕩聚砂 — форма в сотни метров (半里–里); scale_km — городской перенос."""
+    """Лист 21: scale_text_km — шаг между песками (半里–里 ≈ 0,3–0,6 км), не размер формы."""
     for name in ("T-001", "T-004"):
         item = load(name)
-        assert item.scale_text_km == (0.3, 1.0), name
+        assert item.scale_text_km == (0.3, 0.6), name
         assert item.scale_text_km[1] < item.scale_km[0], name
         assert item.graph["rules"]["scale_note"], name
     assert load("T-002").scale_text_km is None
