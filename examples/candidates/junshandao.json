@@ -1,0 +1,18 @@
+{
+ "place": "君山岛, озеро Дунтинху (Юэян)",
+ "label": "candidate",
+ "source": "Gemini 24.12",
+ "reason": "Остров в Дунтинху; Gemini предложил как кандидата формы 湖蕩聚砂.",
+ "coordinates": {
+  "lat": 29.366,
+  "lon": 113.003
+ },
+ "xue": {
+  "lat": 29.374094,
+  "lon": 113.006769,
+  "shift_m": null,
+  "note": "не измерено: центроид острова 25,83 км² (islands.geojson); site_islands меры остров в 387 м (> 50 м)"
+ },
+ "mask": "masks/junshandao-r5-c10/water_mask.tif",
+ "protocol": "docs/evaluation.md — «Кандидаты Цзяннаня и Венеция — прогон»: строка 君山岛"
+}

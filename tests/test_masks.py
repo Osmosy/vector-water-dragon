@@ -20,6 +20,11 @@ EXPECTED = {
     "hongze-r10-c10": "2370fd9be89aa2a654952ddf0897748c2fa0e2283775495307e3cf3a336f7156",
     "zhelin-r10-c10": "c468008a83d7b8dca014ed1f3fa259243622a887ba9f9cf4ff951638e7259567",
     "danjiangkou-r10-c10": "b28fdf785a07abae057a7ddbd0afd2783f1b5a996c44e7b66c8d7fa38885564b",
+    "sanshandao-r5-c10": "1bfbc0d46158d41ad318756fc346cedc08ad3d7d9acdb7c038800c38696a9142",
+    "tongli-r5-c10": "f6edbfc18a2b07407869fa2bb8f8ac96fbcfd258d0b983a63c699566f59795b4",
+    "junshandao-r5-c10": "4332f1c952ea806fb57d4b4cc6ef5c485e3f997ad9c3c032399bd6e42d6b46c6",
+    "venice-r5-c10": "7ebb4275e86c31a45ad20af87e04432b65ccd1043fbedd7da81c3d995876bf35",
+    "strelka-r5-c10": "e5ba003bfe985f441ee4bff48b328245dfea9cf50c8a3f825c56cf425797a8ca",
 }
 
 

@@ -226,11 +226,16 @@ def _bool_stats(bg: list[int], value: int | None) -> dict:
 def measure(mask_path: Path, lat: float, lon: float, templates: list[str], *,
             background_masks: list[Path] | None = None, factor: float = 1.4,
             exclude_km: float = 1.5, n_background: int = 60, seed: int = 7,
-            grid_max: int = 320, pad: float = 0.07) -> dict:
+            grid_max: int = 320, pad: float = 0.07, own_background: bool = True) -> dict:
     water, pixel_m, transform, crs = ev.read_water(mask_path)
     px = ev.lonlat_to_pixel(transform, crs, lon, lat)
     px, xue_shift_m = ev.snap_to_island(water, pixel_m, px)
-    bgs = [ev.read_water(path) for path in (background_masks or [])]
+    bgs = []
+    for path in (background_masks or []):
+        bg_water, bg_pixel_m, bg_transform, bg_crs = ev.read_water(path)
+        # окно-кандидат в координатах фоновой маски: острова ближе exclude_km в фон не берутся
+        bgs.append((bg_water, bg_pixel_m,
+                    ev.lonlat_to_pixel(bg_transform, bg_crs, lon, lat)))
     rng = np.random.default_rng(seed)
     rows = []
     for name in templates:
@@ -251,12 +256,15 @@ def measure(mask_path: Path, lat: float, lon: float, templates: list[str], *,
         fwd = forward_axis(tpl, grid, fit.rotate_deg)
         site = shape_numbers(ev.site_islands(target), target, km_per_px, fwd)
 
-        tiles = ev.island_tiles(water, pixel_m, window_km, grid, [(px, exclude_km)], rng,
-                                n_background)
-        for bg_water, bg_px, _, _ in bgs:
+        tiles = []
+        if own_background:
+            tiles = ev.island_tiles(water, pixel_m, window_km, grid, [(px, exclude_km)], rng,
+                                    n_background)
+        for bg_water, bg_px, cand_px in bgs:
             if len(tiles) >= n_background:
                 break
-            tiles += ev.island_tiles(bg_water, bg_px, window_km, grid, [], rng,
+            excl = [(cand_px, exclude_km)] if exclude_km and exclude_km > 0 else []
+            tiles += ev.island_tiles(bg_water, bg_px, window_km, grid, excl, rng,
                                      n_background - len(tiles))
         tiles = tiles[:n_background]
         bg_vals: dict[str, list] = {k: [] for k in
@@ -304,6 +312,8 @@ def main() -> int:
     ap.add_argument("--n-background", type=int, default=60)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--grid-max", type=int, default=320)
+    ap.add_argument("--no-own-background", action="store_true",
+                    help="фон только из --background-mask (маски других озёр), своя маска не берётся")
     ap.add_argument("--json", default=None)
     args = ap.parse_args()
     lat, lon = parse_point(args.at)
@@ -311,7 +321,8 @@ def main() -> int:
                      [n.strip() for n in args.templates.split(",") if n.strip()],
                      background_masks=[Path(p) for p in args.background_mask],
                      factor=args.factor, exclude_km=args.exclude_km,
-                     n_background=args.n_background, seed=args.seed, grid_max=args.grid_max)
+                     n_background=args.n_background, seed=args.seed, grid_max=args.grid_max,
+                     own_background=not args.no_own_background)
     shift = result.get("xue_shift_m")
     if shift is None:
         shift_txt = "; 穴 на воде, остров дальше 50 м — не сдвигалась"

@@ -1,0 +1,20 @@
+{
+ "radius_km": 5.0,
+ "cell_m": 10.0,
+ "crs": "EPSG:32651",
+ "sources": [
+  "worldcover:N30E120",
+  "osm"
+ ],
+ "primary": "agree",
+ "rule": "agree_half",
+ "sources_agree": 0.855934,
+ "islands": 5,
+ "biggest_island_km2": 1.8753,
+ "channels": null,
+ "mouths": null,
+ "note": "каналы и устья считаются по OSM; без --osm-file они null, а не 0",
+ "date": "2026-12-25",
+ "lat": 31.028,
+ "lon": 120.288
+}

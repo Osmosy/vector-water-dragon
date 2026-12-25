@@ -97,7 +97,7 @@ def test_meta_points_to_the_scan():
     t2 = load("T-002").meta["examples_positive"][0]
     assert t2["xue"]["lat"] == 59.950 and t2["xue"]["lon"] == 30.317
     assert t2["xue_alt"][0]["lat"] == 59.944 and t2["xue_alt"][0]["lon"] == 30.306
-    # T-001 — форма без примера после снятия Нью-Йорка (заключение специалиста 23.12.2026)
+    # T-001 — форма без примера после снятия Нью-Йорка (заключение 23.12.2026 (вариант Claude))
     t1 = load("T-001").meta
     assert not t1["examples_positive"] and t1["examples_status"] == "no_example"
 
@@ -125,7 +125,8 @@ def test_island_forms_have_text_scale():
 def test_new_york_belongs_to_t004_only():
     """Нью-Йорк — T-004; у T-001 и T-005 примера нет; титул T-005 решён — 水母連珠格."""
     t4 = load("T-004").meta["examples_positive"][0]
-    assert t4["xue"]["confirmed_by_specialist"] is True
+    assert t4["xue"]["confirmed_by_specialist"] is False
+    assert "вариант Claude" in t4["note"]
     for name in ("T-001", "T-005"):
         assert not load(name).meta["examples_positive"], name
     assert load("T-005").meta["name_zh"] == "水母連珠格"
