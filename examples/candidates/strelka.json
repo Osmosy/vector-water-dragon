@@ -1,0 +1,13 @@
+{
+ "place": "Стрелка, Нижний Новгород (слияние Оки и Волги)",
+ "label": "apparent_candidate",
+ "source": "Gemini 24.12",
+ "reason": "Gemini: «нет 明堂» у слияния; проверено bow_side и долей воды в секторе.",
+ "coordinates": {
+  "lat": 56.334,
+  "lon": 43.972
+ },
+ "xue": null,
+ "mask": "masks/strelka-r5-c10/water_mask.tif",
+ "protocol": "docs/evaluation.md — «Сторона изгиба bow_side (反弓)»: строка Стрелка"
+}

@@ -1,0 +1,13 @@
+{
+ "place": "Москва-Сити, Пресненская набережная",
+ "label": "apparent_candidate",
+ "source": "Gemini 24.12",
+ "reason": "Gemini назвал 反弓 (выпуклый берег излучины); проверено мерой bow_side.",
+ "coordinates": {
+  "lat": 55.749,
+  "lon": 37.537
+ },
+ "xue": null,
+ "mask": null,
+ "protocol": "docs/evaluation.md — «Сторона изгиба bow_side (反弓)»: строка Москва-Сити"
+}
